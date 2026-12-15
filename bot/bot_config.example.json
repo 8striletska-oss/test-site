@@ -1,0 +1,14 @@
+{
+  "api_url": "https://8sr.info/test/api/bot.php",
+  "bot_key": "ТОЙ_САМИЙ_КЛЮЧ_ЩО_Й_BOT_KEY_У_api/config.php",
+  "poll_seconds": 5,
+  "debug": true,
+
+  "excel_allowed": ["380XXXXXXXXX", "380YYYYYYYYY"],
+
+  "users": {
+    "380XXXXXXXXX": { "name": "Петро", "admin": true },
+    "380ZZZZZZZZZ": { "name": "Іван", "pos": "ДНІСТЕР" },
+    "380WWWWWWWWW": { "name": "Олег", "pos": "САКУРА", "lid": "123456789012345" }
+  }
+}

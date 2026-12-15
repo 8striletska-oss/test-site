@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>8СР</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #0d1117; color: #e6edf3; font: 16px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .box { max-width: 340px; padding: 24px; text-align: center; }
+  h1 { color: #e6a817; font-size: 24px; margin: 0 0 8px; }
+  p { color: #8b949e; font-size: 14px; }
+  a.btn { display: block; margin-top: 12px; padding: 14px; border-radius: 10px; background: #e6a817; color: #000; font-weight: 700; text-decoration: none; }
+  a.btn.sec { background: #21262d; color: #e6edf3; border: 1px solid #30363d; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>8СР</h1>
+  <p>Відкриваємо застосунок…</p>
+  <a class="btn" id="app">Відкрити в застосунку</a>
+  <a class="btn sec" id="web">Відкрити на сайті</a>
+</div>
+<script>
+// Сюди ведуть посилання з WhatsApp. Якщо застосунок встановлено, Android відкриває його одразу.
+// Якщо ні або посилання відкрилось у браузері — пробуємо відкрити застосунок, інакше переходимо на сайт.
+// Сторінка нічого не показує про замовлення: без входу дані не видно.
+(function () {
+  var q = location.search;
+  var web = new URL('../' + q, location.href).href;
+  var intent = 'intent://' + location.host + location.pathname + q +
+    '#Intent;scheme=https;package=info.sr8.app;S.browser_fallback_url=' + encodeURIComponent(web) + ';end';
+  document.getElementById('web').href = web;
+  document.getElementById('app').href = /Android/i.test(navigator.userAgent) ? intent : web;
+  if (/Android/i.test(navigator.userAgent)) location.href = intent; else location.replace(web);
+})();
+</script>
+</body>
+</html>

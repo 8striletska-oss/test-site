@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Графік доставок — Адмін</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style id="st">
+/* VOICE: штабна таблиця — коротко, точно, червоне означає дію
+   IDEA: настінний календар постачання, рядок на кожен запас
+   PICTURE: сам календар — кольорові смуги запасів і червоні дні доставок
+   COLOUR and TYPE: білий, чорний, сигнальний червоний; вода синя, їжа зелена, бензин помаранчевий; Onest
+   LAYOUT: короткий статус угорі, далі календар з прикріпленою лівою колонкою, налаштування внизу */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#e6e6e6,#2a2a2a);--soft:light-dark(#f4f4f4,#181818);--red:light-dark(#e4002b,#ff4d6a);--redbg:light-dark(#fbd3da,#4a1520);
+--w:light-dark(#2b6fd6,#4f8fe8);--wp:light-dark(#c9dcf7,#1c3557);--f:light-dark(#2a9247,#3fae5f);--fp:light-dark(#cbebd4,#173a22);--b:light-dark(#e07800,#e8901f);--bp:light-dark(#fbe0bf,#45300f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;width:max-content;min-width:100%}
+.band,.bar{position:sticky;left:0;width:100vw;max-width:100vw}
+.band{padding:clamp(16px,3vw,36px) max(4vw,14px)}
+header.band{padding-bottom:12px}
+h1{font-size:clamp(30px,4.5vw,44px);line-height:1.05;margin:0 0 14px;font-weight:800}
+h2{font-size:20px;margin:0 0 10px;font-weight:800}
+.now{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.box{background:var(--soft);padding:12px 16px;border-left:6px solid var(--line)}
+.box.r{border-color:var(--red)}.box.ok{border-color:var(--f)}
+.box .k{font-size:13px;color:var(--mute)}.box .v{font-weight:700;font-size:17px}
+.warn{margin:12px 0 0;padding:10px 14px;background:var(--redbg);color:var(--ink);font-weight:700;border-left:6px solid var(--red)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:10px 0 0}
+.legend i{display:inline-block;width:16px;height:16px;vertical-align:-3px;margin-right:5px;border-radius:3px}
+.wrap{border-bottom:2px solid var(--ink)}
+table{border-collapse:separate;border-spacing:0}
+th,td{padding:0;height:34px;border-bottom:1px solid var(--line)}
+.lc{position:sticky;left:0;z-index:2;background:var(--bg);min-width:280px;max-width:280px;padding:2px 8px;border-right:2px solid var(--ink)}
+thead th{position:sticky;top:0;background:var(--bg);z-index:1;font-size:12px;font-weight:500;color:var(--mute);height:46px;border-bottom:1px solid var(--line)}
+thead tr.cnt td{position:sticky;top:46px;background:var(--bg);z-index:1;border-bottom:2px solid var(--ink)}
+thead .lc,thead tr.cnt td.lc{z-index:4;text-align:left}
+.dh{min-width:32px;width:32px;text-align:center;line-height:1.1}
+.dh b{display:block;font-size:14px;color:var(--ink)}.dh.we b{color:var(--red)}.dh.td{background:var(--ink)!important}.dh.td b,.dh.td{color:var(--bg)!important}
+.cnt td.c{text-align:center;font-weight:800;font-size:14px}.cnt td.c.bad{background:var(--red);color:#fff}
+.urg{border:1px solid var(--line);background:var(--bg);color:var(--mute);min-height:28px;width:28px;padding:0;font-size:13px;border-radius:5px;flex:none;filter:grayscale(1);opacity:.6}
+.urg.on{background:var(--red);border-color:var(--red);filter:none;opacity:1}
+.cell.del.dl{background:var(--redbg);color:var(--red)}
+.cell.sug{box-shadow:inset 0 0 0 2px var(--red);color:var(--red);font-size:13px}
+thead tr.cnt td{height:34px}
+.cnt2 td.c{color:var(--w)}.cnt2 td.c.bad{background:var(--red);color:#fff}
+.tips,.week{list-style:none;padding:0;margin:0;display:grid;gap:6px;max-width:1100px}
+.tips li{padding:8px 12px;background:var(--soft);border-left:4px solid var(--mute);font-size:15px}
+.tips .r{border-color:var(--red)}.tips .a{border-color:var(--b)}.tips .i{border-color:var(--w)}.tips .x{border-color:var(--red);background:var(--redbg)}.exb{min-height:36px;padding:4px 12px;font-size:14px;margin-left:6px}
+.cnt2 td.c.ex{background:var(--wp)}.cnt2 sup{color:var(--red);font-size:10px}
+.tips .ok{border-color:var(--f)}
+.week li{font-size:15px;padding:4px 0;border-bottom:1px solid var(--line)}
+small{font-size:12px;color:var(--mute)}small.late{color:var(--red)}
+.cnt .lc{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .lc{display:flex;align-items:center;gap:6px}
+.tp{width:58px;font-size:13px;font-weight:700}.tp.w{color:var(--w)}.tp.f{color:var(--f)}.tp.b{color:var(--b)}
+.row input[type=date]{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:5px;padding:2px 4px;height:30px;background:var(--bg);color:var(--ink);width:130px}
+.left{font-size:12px;color:var(--mute);width:30px;text-align:right;white-space:nowrap}.left.r{color:var(--red);font-weight:800}
+.ph td{background:var(--soft);border-top:2px solid var(--ink)}
+.ph .lc{background:var(--soft);display:flex;gap:6px;align-items:center}
+.ph input{font:inherit;font-weight:800;font-size:15px;border:0;background:transparent;color:var(--ink);padding:4px 2px;flex:1}
+.cell{width:32px;min-width:32px;text-align:center;font-weight:800;font-size:14px;cursor:pointer;border-left:1px solid var(--bg)}
+.cell.past{opacity:.45}
+.cell{font-size:12px}.w.real,.f.real,.b.real{color:#fff}.w.proj{color:var(--w)}.f.proj{color:var(--f)}.b.proj{color:var(--b)}
+.cell.del,.cell.def{font-size:15px}
+.pop{position:fixed;z-index:20;background:#fff;color:#111;border:1px solid #7a7a7a;box-shadow:2px 2px 6px rgba(0,0,0,.25);width:150px;max-height:260px;overflow-y:auto;font:13px/1.2 "Segoe UI",Onest,system-ui,sans-serif;padding:0;color-scheme:light}
+.pop button.o{display:block;width:100%;min-height:0;padding:4px 8px;border:0;border-radius:0;background:#fff;color:#111;font:inherit;font-weight:400;text-align:left;cursor:default}
+.pop button.o:hover{background:#cce4f7}
+.pop button.o:focus,.pop button.o:focus-visible{outline:0;background:#0078d4;color:#fff}
+.pop .sep{border-top:1px solid #d0d0d0;margin:0}
+.cell.del:hover::after,.cell.del:focus::after{content:"▾";position:absolute;right:0;bottom:0;width:12px;height:14px;font-size:10px;line-height:14px;background:#fff;color:#111;border:1px solid #7a7a7a}
+.cell{position:relative}
+.w.real{background:var(--w)}.f.real{background:var(--f)}.b.real{background:var(--b)}
+.w.proj{background:var(--wp)}.f.proj{background:var(--fp)}.b.proj{background:var(--bp)}
+.cell.del{background:var(--red);color:#fff}
+.cell.def{background:var(--redbg);color:var(--red)}
+.cell.tdc{box-shadow:inset 2px 0 var(--ink),inset -2px 0 var(--ink)}
+.cell:hover{outline:2px solid var(--ink);outline-offset:-2px}
+button{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:8px 14px;border-radius:6px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}
+button.x{border:0;min-height:30px;padding:2px 8px;color:var(--mute);font-size:14px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--w);outline-offset:1px}
+.set{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;max-width:1000px}
+.set label{font-size:13px;color:var(--mute);display:block}
+.set input{font:inherit;font-size:16px;width:100%;min-height:44px;border:1px solid var(--line);border-radius:6px;padding:8px;background:var(--bg);color:var(--ink)}
+.bar{position:sticky;bottom:0;background:var(--bg);border-top:2px solid var(--ink);padding:8px max(4vw,14px);display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:5}
+.msg{font-size:13px;color:var(--mute);flex:1 1 220px}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+/* верхня панель адмінки: перемикач Постачання / Графік */
+.topnav{position:sticky;left:0;width:100vw;max-width:100vw;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px max(4vw,14px);background:#161b22;color:#e6edf3;border-bottom:1px solid #30363d;font:600 14px/1.2 -apple-system,"Segoe UI",Roboto,sans-serif}
+.topnav .t{color:#e6a817;font-size:16px;font-weight:700}
+.topnav .sw{display:inline-flex;background:#21262d;border:1px solid #30363d;border-radius:8px;padding:3px;gap:3px}
+.topnav .sw a{padding:6px 14px;border-radius:6px;color:#8b949e;text-decoration:none;font-size:13px}
+.topnav .sw a.on{background:#e6a817;color:#000}
+.topnav .out{background:#2a1010;border:1px solid #5a2020;color:#f85149;border-radius:6px;min-height:0;padding:6px 12px;font-size:13px}
+.loading{padding:40px max(4vw,14px);font-size:18px;color:var(--mute)}
+.v .ln{display:block}
+.ph .pn{font-weight:800;font-size:15px;padding:4px 2px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph small.late{white-space:nowrap}
+@media(max-width:600px){.lc{min-width:200px;max-width:200px;padding:2px 4px}.tp{width:46px;font-size:12px}.row input[type=date]{width:104px;font-size:12px}.left{display:none}}
+</style>
+<script id="state" type="application/json">{"limit":4,"days":35,"dur":{"w":4,"f":4,"b":4},"pos":[{"n":"Позиція 1","u":{"w":"2026-12-07","f":"2026-12-03","b":"2026-12-07"}},{"n":"Позиція 2","u":{"w":"2026-12-04","f":"2026-12-04","b":"2026-12-03"}},{"n":"Позиція 3","u":{"w":"2026-12-05","f":"2026-12-04","b":"2026-12-04"}},{"n":"Позиція 4","u":{"w":"2026-12-13","f":"2026-12-05","b":"2026-12-06"}},{"n":"Позиція 5","u":{"w":"2026-12-03","f":"2026-12-03","b":"2026-12-06"}},{"n":"Позиція 6","u":{"w":"2026-12-06","f":"2026-12-04","b":"2026-12-07"}}],"maxs":10,"urg":{},"extra":{"2026-12-03":1}}</script>
+</head>
+<body>
+<nav class="topnav"><span class="t">🍔🥤 АДМІН</span><span class="sw"><a href="./">Постачання</a><a class="on">Графік</a></span><button class="out" id="logout">Вийти</button></nav>
+<div id="app"><div class="loading">Завантаження графіка…</div></div>
+<script id="appjs">
+{
+const TY=[['w','Вода'],['f','Їжа'],['b','Бензин']],TN={w:'вода',f:'їжа',b:'бензин'},TS={w:'вода',f:'їжа',b:'бенз'};
+const API='../api/admin.php',TOKEN=localStorage.getItem('admin_token')||'';
+if(!TOKEN)location.replace('./');
+// Стан зберігається на сервері (у папці з даними). Тут — лише зразок для першого запуску.
+const DEF=JSON.parse(document.getElementById('state').textContent);
+const norm=x=>{x=x&&x.pos?x:JSON.parse(JSON.stringify(DEF));if(!x.urg||Array.isArray(x.urg))x.urg={};if(!x.extra||Array.isArray(x.extra))x.extra={};if(!x.dur)x.dur={w:4,f:4,b:4};if(x.per==null)x.per=2;return x};
+let S=norm(null),ver=0,loaded=false;
+let dirty=false,msg='',undo=[],svMsg='',svT=null,saving=false;
+async function call(action,body){
+  const o={method:body?'POST':'GET',headers:{'X-Auth-Token':TOKEN}};
+  if(body){o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}
+  const r=await fetch(`${API}?action=${action}`,o);
+  if(r.status===401){localStorage.removeItem('admin_token');location.replace('./');throw new Error('401')}
+  const j=await r.json().catch(()=>({error:'Помилка сервера'}));j._status=r.status;return j;
+}
+const app=document.getElementById('app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=n=>String(n).padStart(2,'0');
+const pd=s=>{if(!s)return null;const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const fd=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const sh=d=>`${p2(d.getDate())}.${p2(d.getMonth()+1)}`;
+const WD=['нд','пн','вт','ср','чт','пт','сб'];
+const num=(v,d)=>{const n=parseInt(v,10);return isFinite(n)?n:d};
+const T0=(()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())})();
+const di=d=>Math.round((d-T0)/864e5);
+
+function sim(){
+  const B=-3,N=Math.max(7,Math.min(120,num(S.days,35))),L=Math.max(1,num(S.limit,5));
+  const it=[];S.pos.forEach((p,pi)=>TY.forEach(([t])=>{const d=pd(p.u[t]);it.push({pi,t,real:d?di(d):null,cells:{},left:{}})}));
+  const cnt={};
+  for(const x of it){
+    const due=x.real==null?0:Math.max(x.real+1,0);x.due=due;
+    for(let d=B;d<N;d++){
+      if(x.real!=null&&d<=x.real){x.cells[d]=d<0?'real past':'real';x.left[d]=x.real-d+1}
+      else if(d===due){x.cells[d]='del';cnt[d]=(cnt[d]||0)+1}
+      else x.cells[d]=d<0?'past':'';
+    }
+  }
+  const D={w:Math.max(1,num(S.dur.w,4)),f:Math.max(1,num(S.dur.f,4)),b:Math.max(1,num(S.dur.b,4))};
+  const EX={};for(const k in (S.extra||{})){const i=di(pd(k));if(i>=0)EX[i]=S.extra[k]}
+  const NL=Math.max(N,150),bal=balance(it,NL,L,D,EX);
+  bal.EX=EX;bal.bx=bestExtra(it,NL,L,D,EX);
+  return {B,N,L,it,cnt,D,...bal};
+}
+// Балансування доставок. Одна доставка — це одна позиція і P посилок (за замовчуванням 2) у будь-якому поєднанні:
+// вода+їжа, бенз+бенз тощо. Щодня: 1) позиції з екстреними потребами (⚡) і з запасами, що вже скінчились;
+// 2) далі позиції, де запасу лишилось найменше. Кожна посилка йде на той запас позиції, якого лишилось найменше,
+// щоб запаси росли рівно — до «макс. запасу».
+function balance(it,N,L,D,EX={},mark=true){
+  const rk=t=>'wfb'.indexOf(t),MX=Math.max(1,num(S.maxs,10)),U=S.urg||{},P=Math.max(1,num(S.per,2));
+  const st=it.map(x=>({x,u:x.real==null?-1:x.real}));
+  const byPos={};st.forEach(s=>(byPos[s.x.pi]=byPos[s.x.pi]||[]).push(s));
+  const avg=it.reduce((a,x)=>a+1/D[x.t],0); // скільки посилок на день потрібно в середньому
+  const plan={},short={};let s7=null;
+  if(mark)for(const x of it){x.p0=null}
+  const usedU=new Set();
+  for(let d=0;d<N;d++){
+    const cap=L+(EX[d]||0);
+    const left=s=>s.u-d+1;
+    const urgOf=s=>d===0&&!!U[s.x.pi+'|'+s.x.t]&&!usedU.has(s.x.pi+'|'+s.x.t);
+    const need=s=>urgOf(s)||left(s)<=0||left(s)+D[s.x.t]<=MX;
+    const key=s=>{const l=left(s);return [urgOf(s)?0:1,l<=0?0:1,l<=0?rk(s.x.t):l,l<=0?l:rk(s.x.t)]};
+    const cmp=(a,b)=>{const A=key(a),B=key(b);for(let i=0;i<4;i++)if(A[i]!==B[i])return A[i]-B[i];return 0};
+    const posC=Object.keys(byPos).map(pi=>{const ss=byPos[pi].filter(need).sort(cmp);return ss.length?{pi:+pi,best:ss[0]}:null})
+      .filter(Boolean).sort((a,b)=>cmp(a.best,b.best));
+    plan[d]=posC.slice(0,cap).map(c=>{
+      const parcels=[];
+      for(let k=0;k<P;k++){
+        const ss=byPos[c.pi].filter(need).sort(cmp);if(!ss.length)break;
+        const s0=ss[0],l=left(s0),nat=s0.u+1,urg=urgOf(s0),why=urg?'urg':l<0?'late':l===0?'due':'stock';
+        if(urg)usedU.add(s0.x.pi+'|'+s0.x.t);
+        if(mark&&s0.x.p0==null){s0.x.p0=d;s0.x.p0early=Math.max(0,nat-d);s0.x.p0nat=nat;s0.x.p0why=why}
+        parcels.push({x:s0.x,why,early:Math.max(0,nat-d),nat});
+        s0.u=Math.max(s0.u,d-1)+D[s0.x.t];
+      }
+      return {pi:c.pi,parcels};
+    });
+    const miss=st.filter(s=>left(s)<=0).map(s=>s.x);if(miss.length)short[d]=miss;
+    if(d===Math.min(6,N-1))s7=st.map(s=>s.u-d);
+  }
+  return {plan,short,avg,MX,P,stock7:s7||[0]};
+}
+// Підбір дня для додаткової доставки: пробує кожен день найближчого місяця і бере той,
+// що найдовше відсуває першу нестачу (і зменшує їх кількість).
+function scoreOf(b){const k=Object.keys(b.short).map(Number);const n=k.reduce((a,d)=>a+b.short[d].length,0);return {first:k.length?Math.min(...k):Infinity,n}}
+function bestExtra(it,NL,L,D,EX){
+  const base=scoreOf(balance(it,NL,L,D,EX,false));if(base.first===Infinity)return null;
+  let best=null;
+  for(let d=0;d<Math.min(30,base.first);d++){
+    if(L+(EX[d]||0)+1>Math.max(5,L+1))continue;
+    const sc=scoreOf(balance(it,NL,L,D,{...EX,[d]:(EX[d]||0)+1},false));
+    if(!best||sc.n<best.sc.n||(sc.n===best.sc.n&&sc.first>best.sc.first))best={d,sc};
+  }
+  if(!best||(best.sc.first<=base.first&&best.sc.n>=base.n))return null;
+  return {d:best.d,base,sc:best.sc};
+}
+
+const pl=n=>{const a=n%10,b=n%100;return n+' '+(a===1&&b!==11?'день':a>=2&&a<=4&&(b<12||b>14)?'дні':'днів')};
+const TU={w:'Вода',f:'Їжа',b:'Бензин'};
+function tip(pn,t,d,c,lf,x,r){const ds=sh(add(T0,d))+' '+WD[add(T0,d).getDay()],h0=`${pn} · ${TU[t]} · ${ds}`;
+  let h=h0;
+  if(x&&x.p0===d&&x.p0early>0)h+=`\n★ Порада: привезти в цей день, на ${pl(x.p0early)} раніше, ніж закінчиться — щоб доставка не простоювала і запас рівно ріс.`;
+  if(x&&c==='del'&&x.p0!=null&&x.p0>d)h+=`\n⚠ Порада: у цей день не вміщується в ліміт ${r.L}, найближче вільне — ${sh(add(T0,x.p0))}.`;
+  if(x&&c==='del'&&x.p0!=null&&x.p0<d)h+=`\n★ Порада: краще привезти ${sh(add(T0,x.p0))}, щоб розвантажити цей день.`;
+  if(c==='del')return `${h}\nПотрібна доставка. Натисніть, щоб записати, що привезли.`;
+  if(c==='past')return `${h}\nМинулий день, запасу не було. Натисніть, щоб записати доставку.`;
+  if(c==='')return `${h}\nЩе не привезли. Натисніть, щоб записати доставку на цей день.`;
+  if(c.includes('real'))return `${h}\nЗапас є: вистачить ще на ${pl(lf)} (по ${sh(add(T0,d+lf-1))}). Натисніть, щоб записати ще одну доставку.`;return h}
+function render(){
+  const r=sim(),days=[];for(let d=r.B;d<r.N;d++)days.push(d);
+  const lab=x=>`${S.pos[x.pi].n} — ${TN[x.t]}`;
+  const list=d=>r.it.filter(x=>x.cells[d]==='del').map(lab);
+  // Одна доставка: «Позиція 1: вода+бенз».
+  const dl=e=>`${S.pos[e.pi].n}: ${e.parcels.map(p=>TS[p.x.t]).join('+')}`;
+  const pl0=d=>(r.plan[d]||[]).map(e=>esc(dl(e)));
+  const t0=pl0(0),t1=pl0(1);
+  const shortD=Object.keys(r.short).map(Number).sort((a,b)=>a-b);
+  const shortE=shortD.filter(d=>r.short[d].some(x=>x.t!=='b'));
+  const tips=[];
+  const urgN=Object.keys(S.urg||{}).length;
+  const fs=shortD[0],perDay=r.avg/r.P,need5=Math.ceil(perDay*10)/10;
+  const fix=`Щоб вистачало постійно: посилки на ${Math.ceil(r.it.length/(r.L*r.P))} дн. замість ${r.D.w}, або ще ${Math.ceil((perDay-r.L)*10)/10} доставки на день (наприклад, ${r.L+1}-та раз на ${Math.max(1,Math.floor(1/Math.max(.01,perDay-r.L)))} дн.).`;
+  if(fs!=null&&fs<r.N)tips.push([shortE.length&&shortE[0]<r.N?'r':'a',`Навіть з балансуванням не вистачить: ${shortD.filter(d=>d<r.N).slice(0,5).map(d=>`${sh(add(T0,d))} — без ${r.short[d].map(x=>esc(lab(x))).join(', ')}`).join('; ')}. ${perDay>r.L?fix:''}`]);
+  else if(fs!=null)tips.push(['a',`Графік сходиться до ${sh(add(T0,fs-1))} — до того дня нестачі немає, накопичений запас покриває різницю. Далі в середньому треба ${need5} доставки на день, а їде ${r.L}. ${fix}`]);
+  else if(perDay>r.L)tips.push(['a',`Поки сходиться за рахунок запасу. В середньому треба ${need5} доставки на день, а їде ${r.L}. ${fix}`]);
+  if(r.bx){const b=r.bx,dt=sh(add(T0,b.d))+' '+WD[add(T0,b.d).getDay()];
+    tips.unshift(['x',`<b>Замовте додаткову (${r.L+1+(r.EX[b.d]||0)}-ту) доставку на ${dt}</b> — тоді ${b.sc.first===Infinity?'нестачі не буде взагалі (на 5 місяців уперед)':(b.sc.first>b.base.first?`графік сходитиметься до ${sh(add(T0,b.sc.first-1))} замість ${sh(add(T0,b.base.first-1))}`:`нестача почнеться так само ${sh(add(T0,b.base.first))}, але буде меншою`)+` (днів без запасу за 5 місяців: ${b.base.n} → ${b.sc.n})`}. <button class="exb" data-ex="${fd(add(T0,b.d))}">Замовили — додати в план</button>`])}
+  const exL=Object.keys(S.extra||{}).filter(k=>di(pd(k))>=0).sort();
+  if(exL.length)tips.push(['i',`Додаткові доставки в плані: ${exL.map(k=>`${sh(pd(k))} <button class="x" data-unex="${k}" title="Прибрати додаткову доставку ${sh(pd(k))}">✕</button>`).join(' ')}`]);
+  const urgNow=(r.plan[0]||[]).flatMap(e=>e.parcels).filter(e=>e.why==='urg'||e.why==='late'||e.why==='due');
+  if(urgNow.length)tips.push(['r',`Екстрено сьогодні: ${urgNow.map(e=>esc(lab(e.x))+(e.why==='urg'?' (⚡ позначено)':e.why==='late'?' (без запасу вже '+pl(-e.nat)+')':' (запас закінчився)')).join(', ')}.`]);
+  const s7=r.stock7,mn=Math.min(...s7),av=s7.reduce((a,b)=>a+b,0)/s7.length;
+  if(fs==null||fs>=r.N)tips.push(['ok',`Доставки завантажені повністю (${r.L} на день, по ${r.P} посилки): через тиждень у кожної позиції буде щонайменше ${pl(Math.max(0,mn))} запасу, в середньому ${av.toFixed(1)} дн. Запас росте до ${r.MX} дн. і далі не накопичується.`]);
+  tips.push(['i',`Одна доставка — ${r.P} посилки на одну позицію в будь-якому поєднанні (вода+їжа, бенз+бенз…). ★ у календарі — коли краще привезти наступну посилку. «!» — день, коли запас закінчиться (блідо-червона — якщо за планом привезуть раніше). ⚡ біля рядка — позначити екстрену потребу: такий запас поїде першим сьогодні.${urgN?` Позначено: ${urgN}.`:''}`]);
+  const week=[...Array(7).keys()].map(d=>`<li><b>${sh(add(T0,d))} ${WD[add(T0,d).getDay()]}</b> · ${(r.plan[d]||[]).length}/${r.L+(r.EX[d]||0)}: ${pl0(d).join('; ')||'—'}</li>`).join('');
+  const overD=Object.keys(r.cnt).map(Number).filter(d=>r.cnt[d]>r.L).sort((a,b)=>a-b);
+  const warn=overD.length?`⚠ Більше ${r.L} доставок на день не буде: ${overD.map(d=>`${sh(add(T0,d))} потрібно ${r.cnt[d]} (${list(d).map(esc).join(', ')})`).join('; ')}. Частину привезіть раніше — натисніть клітинку попереднього дня.`:'';
+  const head=days.map(d=>{const dt=add(T0,d),w=dt.getDay();return `<th class="dh ${w===0||w===6?'we':''} ${d===0?'td':''}"><b>${dt.getDate()}</b>${WD[w]}${dt.getDate()===1?'<br>'+['січ','лют','бер','кві','тра','чер','лип','сер','вер','жов','лис','гру'][dt.getMonth()]:''}</th>`}).join('');
+  const cntRow=`<tr class="cnt"><td class="lc">Потрібно в день (макс. ${r.L})</td>${days.map(d=>d<0?'<td></td>':`<td class="c ${r.cnt[d]>r.L?'bad':''}" title="${esc(sh(add(T0,d))+': потрібно доставок '+(r.cnt[d]||0)+' з '+r.L+' (якщо везти точно в день, коли закінчиться)\n'+list(d).join('\n'))}">${r.cnt[d]||''}</td>`).join('')}</tr>`;
+  const planRow=`<tr class="cnt cnt2"><td class="lc">Доставок за планом (макс. ${r.L})</td>${days.map(d=>d<0?'<td></td>':`<td class="c ${r.short[d]?'bad':''} ${r.EX[d]?'ex':''}" title="${esc(sh(add(T0,d))+': за планом '+((r.plan[d]||[]).length)+' з '+(r.L+(r.EX[d]||0))+(r.EX[d]?' (є додаткова доставка)':'')+(r.bx&&r.bx.d===d?' — порада: замовити сюди додаткову доставку':'')+'\n'+(r.plan[d]||[]).map(dl).join('\n'))}">${(r.plan[d]||[]).length||''}${r.bx&&r.bx.d===d?'<sup>+1?</sup>':''}</td>`).join('')}</tr>`;
+  let body='';
+  S.pos.forEach((p,pi)=>{
+    body+=p.linked
+      ?`<tr class="ph"><td class="lc"><span class="pn" title="Позиція з «Постачання»">${esc(p.n)}</span></td>${days.map(()=>'<td></td>').join('')}</tr>`
+      :`<tr class="ph"><td class="lc"><input data-n="${pi}" value="${esc(p.n)}" aria-label="Назва позиції"><small class="late" title="Цієї позиції немає серед пін-кодів «Постачання». Назвіть її так само, як там, або видаліть.">немає в Постачанні</small><button class="x" data-del="${pi}" aria-label="Видалити позицію ${esc(p.n)}">✕</button></td>${days.map(()=>'<td></td>').join('')}</tr>`;
+    for(const [t,tn] of TY){
+      const x=r.it.find(i=>i.pi===pi&&i.t===t),left=x.real+1;
+      body+=`<tr class="row"><td class="lc"><span class="tp ${t}">${tn}</span><input type="date" data-p="${pi}" data-t="${t}" value="${esc(p.u[t]||'')}" aria-label="${esc(p.n)}: ${tn}, по яке число"><span class="left ${left<=1?'r':''}">${p.u[t]?(left>0?left+' дн':'0'):'—'}</span><button class="urg ${(S.urg||{})[pi+'|'+t]?'on':''}" data-urg="${pi}|${t}" title="Екстрена потреба: ${esc(p.n)} — ${tn.toLowerCase()}. Натисніть, щоб ${(S.urg||{})[pi+'|'+t]?'зняти позначку':'везти першим сьогодні'}" aria-pressed="${(S.urg||{})[pi+'|'+t]?'true':'false'}">⚡</button></td>${days.map(d=>{const c=x.cells[d]||'',lf=x.left[d],act=c==='del';const sg=x.p0===d&&x.p0early>0,dl=c==='del'&&x.p0!=null&&x.p0<d;return `<td class="cell ${t} ${c} ${d===0?'tdc':''} ${sg?'sug':''} ${dl?'dl':''}" data-c="${pi}|${t}|${d}" title="${esc(tip(p.n,t,d,c,lf,x,r))}"${act||sg?` tabindex="0" role="button" aria-haspopup="listbox"`:''}>${c==='del'?'!':c==='real'&&lf>0?lf:sg?'★':''}</td>`}).join('')}</tr>`;
+    }
+  });
+  const sets=[['limit','Максимум доставок на день'],['per','Посилок в одній доставці'],['dur.w','Воду вистачає на, днів'],['dur.f','Їжу вистачає на, днів'],['dur.b','Бензин вистачає на, днів'],['maxs','Макс. запас на позиції, днів'],['days','Показати днів уперед']].map(([k,l])=>{const v=k.startsWith('dur.')?S.dur[k.slice(4)]:S[k];return `<div><label for="s-${k}">${l}</label><input id="s-${k}" type="number" min="1" data-s="${k}" value="${esc(v)}"></div>`}).join('');
+  app.innerHTML=`<div class="wrap"><table><thead><tr><th class="lc">Позиція · по яке число</th>${head}</tr>${planRow}</thead><tbody>${body}</tbody></table></div>
+  <header class="band"><h1>Календар доставок</h1>
+  <div class="now"><div class="box ${t0.length?'r':'ok'}"><div class="k">Сьогодні, ${sh(T0)} — везти</div><div class="v">${t0.length?t0.map(x=>`<span class="ln">${x}</span>`).join(''):'нічого'}</div></div>
+  <div class="box ${t1.length?'r':'ok'}"><div class="k">Завтра, ${sh(add(T0,1))} — везти</div><div class="v">${t1.length?t1.map(x=>`<span class="ln">${x}</span>`).join(''):'нічого'}</div></div></div>
+  <h2 style="margin-top:22px">Підказки</h2><ul class="tips">${tips.map(([c,t])=>`<li class="${c}">${t}</li>`).join('')}</ul>
+  <h2 style="margin-top:18px">План на тиждень (повне завантаження)</h2><ul class="week">${week}</ul>
+  <div class="legend"><span><i style="background:var(--w)"></i><i style="background:var(--f)"></i><i style="background:var(--b)"></i>є запас, цифра — скільки днів лишилось</span><span><i style="background:var(--red)"></i>потрібна доставка</span><span><i style="border:1px solid var(--line)"></i>ще не привезли</span><span><i style="box-shadow:inset 0 0 0 2px var(--red)"></i>★ порада: привезти тут, раніше</span></div>
+  <p class="hint">Вкажіть, по яке число вистачить кожного запасу. Цифра в клітинці — на скільки днів ще вистачить. Привезли — натисніть клітинку дня і виберіть, на скільки днів вистачить привезеного (дві посилки бензину — це два рази по ${r.D.b} дн.). Усе зберігається на сервері автоматично і видно всім адмінам.</p></header>
+  <section class="band"><p class="hint">Позиції беруться з «Постачання» → Налаштування → пін-коди. Додали пін-код — позиція з'явилась тут.</p><h2>Налаштування</h2><div class="set">${sets}</div></section>
+  <div class="bar"><button id="undo" ${undo.length?'':'disabled'}>Скасувати останню зміну</button><span class="msg" id="msg">${esc(msg)}</span><span class="msg" id="sv" style="flex:0 0 auto">${esc(svMsg)}</span></div>`;
+  stick();
+}
+
+function stick(){const h=app.querySelector('thead tr');if(!h)return;let top=h.offsetHeight;app.querySelectorAll('thead tr.cnt').forEach(tr=>{tr.querySelectorAll('td').forEach(td=>td.style.top=top+'px');top+=tr.offsetHeight})}
+let edits=0;
+function change(){dirty=true;edits++;queueSave();const wx=window.scrollX,wy=window.scrollY;render();window.scrollTo(wx,wy)}
+function setSv(t){svMsg=t;const el=document.getElementById('sv');if(el)el.textContent=t}
+function queueSave(){setSv('Зберігаю…');clearTimeout(svT);svT=setTimeout(doSave,1000)}
+// Збереження на сервер. Якщо інший адмін встиг змінити графік — показуємо його версію.
+async function doSave(){
+  if(pop||saving){svT=setTimeout(doSave,1500);return}
+  saving=true;const e0=edits;
+  try{
+    const res=await call('calendar_save',{state:S,version:ver});
+    if(res._status===409&&res.state){S=norm(res.state);ver=res.version;dirty=false;undo=[];msg='Графік щойно змінив інший адмін — показано його версію. Повторіть свою зміну.';setSv('');rerender();return}
+    if(res.error)throw new Error(res.error);
+    ver=res.version;
+    const names=x=>JSON.stringify((x.pos||[]).map(p=>[p.n,!!p.linked]));
+    if(edits===e0){
+      if(res.state&&names(res.state)!==names(S)){S=norm(res.state);rerender()}
+      dirty=false;setSv('Збережено ✓');
+    }
+  }catch(err){if(String(err.message)!=='401')setSv('Не збережено (немає зв\'язку) — спробую ще раз');clearTimeout(svT);svT=setTimeout(doSave,10000)}
+  finally{saving=false}
+}
+function rerender(){const wx=window.scrollX,wy=window.scrollY;render();window.scrollTo(wx,wy)}
+// Підтягує зміни інших адмінів, якщо тут нічого не редагується.
+async function pull(){
+  if(!loaded||dirty||pop||saving||document.hidden)return;
+  try{const res=await call('calendar_get');if(!res.error&&res.version!==ver&&!dirty){S=norm(res.state);ver=res.version;rerender()}}catch(_){}
+}
+async function boot(){
+  document.getElementById('logout').onclick=async()=>{try{await call('logout',{})}catch(_){}localStorage.removeItem('admin_token');location.replace('./')};
+  try{
+    const res=await call('calendar_get');
+    if(res.error)throw new Error(res.error);
+    S=norm(res.state);ver=res.version||0;loaded=true;render();
+  }catch(err){if(String(err.message)!=='401')app.innerHTML='<div class="loading">Не вдалося завантажити графік: '+esc(err.message||err)+'. Оновіть сторінку.</div>'}
+  setInterval(pull,30000);
+  document.addEventListener('visibilitychange',pull);
+  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+}
+function snap(){undo.push(JSON.stringify(S));if(undo.length>50)undo.shift()}
+function record(pi,t,dd,k){const p=S.pos[pi],cur=pd(p.u[t]),curI=cur?di(cur):dd-1;snap();if(S.urg)delete S.urg[pi+'|'+t];const nu=(curI>=dd-1?curI:dd-1)+k;p.u[t]=fd(add(T0,nu));msg=`${p.n} — ${TN[t]}: ${sh(add(T0,dd))} привезли на ${pl(k)}, тепер вистачить по ${sh(add(T0,nu))}.`;change()}
+let pop=null;
+function closePop(){if(pop){const back=pop.back;pop.remove();pop=null;if(back){const el=app.querySelector(`td[data-c="${back}"]`);if(el)el.focus()}}}
+function openPop(c){closePop();const[pi,t,d]=c.dataset.c.split('|');const p=S.pos[+pi],dd=+d,def=Math.max(1,num(S.dur[t],4));
+  pop=document.createElement('div');pop.className='pop';pop.setAttribute('role','listbox');pop.setAttribute('aria-label',`${p.n}, ${sh(add(T0,dd))}: що привезли`);pop.back=c.dataset.c;
+  const tn=TU[t];pop.innerHTML=[1,2,3,4,5,6,7,8,9,10].map(k=>`<button class="o ${k===def?'sel':''}" role="option" data-o="${pi}|${t}|${dd}|${k}" title="${esc(p.n)}: ${tn} на ${pl(k)}, привезли ${sh(add(T0,dd))}">${tn} — ${pl(k)}</button>`).join('');
+  app.appendChild(pop);
+  const rc=c.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;
+  let x=Math.min(window.innerWidth-pw-4,Math.max(4,rc.left)),y=rc.bottom;if(y+ph>window.innerHeight-4)y=Math.max(4,rc.top-ph);
+  pop.style.left=x+'px';pop.style.top=y+'px';
+  const sel=pop.querySelector('.o.sel')||pop.querySelector('.o');if(sel){sel.focus({preventScroll:true});sel.scrollIntoView({block:'center'})}
+  pop.addEventListener('keydown',e=>{const os=[...pop.querySelectorAll('.o')],i=os.indexOf(document.activeElement);
+    if(e.key==='ArrowDown'){e.preventDefault();os[Math.min(os.length-1,i+1)].focus()}
+    else if(e.key==='ArrowUp'){e.preventDefault();os[Math.max(0,i-1)].focus()}
+    else if(e.key==='Home'){e.preventDefault();os[0].focus()}else if(e.key==='End'){e.preventDefault();os[os.length-1].focus()}
+    else if(e.key==='Tab'){e.preventDefault();closePop()}});
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop();else if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('td.cell[tabindex]')){e.preventDefault();openPop(e.target)}});
+document.addEventListener('click',e=>{if(pop&&!app.contains(e.target))closePop()});
+window.addEventListener('scroll',()=>{if(pop)closePop()},{passive:true});
+app.addEventListener('change',e=>{
+  const el=e.target;msg='';
+  if(el.dataset.n!=null){snap();S.pos[+el.dataset.n].n=el.value.trim()||'Позиція';change()}
+  else if(el.dataset.p!=null){snap();S.pos[+el.dataset.p].u[el.dataset.t]=el.value||'';change()}
+  else if(el.dataset.s){snap();const k=el.dataset.s,v=Math.max(1,num(el.value,1));if(k.startsWith('dur.'))S.dur[k.slice(4)]=v;else S[k]=v;change()}
+});
+app.addEventListener('click',async e=>{
+  const o=e.target.closest('.pop button.o');
+  if(o){const[pi,t,d,k]=o.dataset.o.split('|');record(+pi,t,+d,+k);closePop();return}
+  if(e.target.closest('.pop'))return;
+  const c=e.target.closest('td.cell');
+  if(c){openPop(c);return}
+  closePop();
+  const b=e.target.closest('button');if(!b)return;msg='';
+  if(b.dataset.ex){snap();S.extra=S.extra||{};S.extra[b.dataset.ex]=(S.extra[b.dataset.ex]||0)+1;msg=`Додаткову доставку на ${sh(pd(b.dataset.ex))} враховано в плані.`;change();return}
+  if(b.dataset.unex){snap();delete S.extra[b.dataset.unex];change();return}
+  if(b.dataset.urg){snap();S.urg=S.urg||{};const k=b.dataset.urg;if(S.urg[k])delete S.urg[k];else S.urg[k]=true;change();return}
+  if(b.dataset.del!=null){const i=+b.dataset.del;if(S.pos[i]&&!S.pos[i].linked&&confirm(`Видалити «${S.pos[i].n}» з графіка?`)){snap();S.pos.splice(i,1);
+    const u={};for(const k in S.urg||{}){const[a,t]=k.split('|');if(+a<i)u[k]=true;else if(+a>i)u[(+a-1)+'|'+t]=true}S.urg=u;change()}}
+  else if(b.id==='addp'){snap();S.pos.push({n:'Позиція '+(S.pos.length+1),u:{w:'',f:'',b:''}});change()}
+  else if(b.id==='undo'){if(undo.length){S=JSON.parse(undo.pop());msg='Скасовано.';change()}}
+});
+boot();
+}
+</script>
+</body>
+</html>

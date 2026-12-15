@@ -1,0 +1,11 @@
+api/config.php
+data/
+*.json.tmp*
+.DS_Store
+# бот: особисті дані й сесія WhatsApp не потрапляють у репозиторій
+bot/bot_config.json
+bot/*.sqlite3
+bot/*.log
+bot/*.xlsm
+bot/*.xlsx
+bot/__pycache__/

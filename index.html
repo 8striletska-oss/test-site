@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#007bff">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Постачання</title>
+<style>
+  :root {
+    --bg: #0d1117; --surface: #161b22; --surface2: #21262d; --border: #30363d;
+    --accent: #e6a817; --accent2: #d4911a; --text: #e6edf3; --text2: #8b949e;
+    --green: #3fb950; --red: #f85149; --blue: #58a6ff; --orange: #e6a817;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; min-height: 100dvh; }
+
+  .screen { display: none; flex-direction: column; min-height: 100dvh; padding: 20px 16px; }
+  .screen.active { display: flex; }
+
+  .login-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; }
+  .logo { text-align: center; }
+  .logo-icon { font-size: 48px; margin-bottom: 8px; }
+  .logo h1 { font-size: 22px; font-weight: 700; color: var(--accent); letter-spacing: 1px; }
+  .logo p { font-size: 13px; color: var(--text2); margin-top: 4px; }
+  .pin-display { background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius); padding: 14px 20px; min-width: 240px; text-align: center; }
+  .pin-dots { display: flex; gap: 10px; justify-content: center; min-height: 20px; align-items: center; }
+  .pin-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--border); transition: background .15s; }
+  .pin-dot.filled { background: var(--accent); }
+  .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 280px; }
+  .key { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; font-size: 22px; font-weight: 600; color: var(--text); cursor: pointer; text-align: center; user-select: none; transition: background .1s; }
+  .key:active { background: var(--surface2); }
+  .key.del { font-size: 18px; color: var(--text2); }
+  .key.empty { visibility: hidden; }
+  .wa-box { width: 100%; max-width: 320px; }
+  .wa-known { color: var(--text2); font-size: 13px; text-align: center; margin-bottom: 12px; min-height: 18px; }
+  .wa-hint { color: var(--text2); font-size: 13px; text-align: center; margin: 12px 0 8px; }
+  .wa-code { font-size: 26px; font-weight: 800; letter-spacing: 3px; text-align: center; color: var(--accent); background: var(--surface); border: 2px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; user-select: all; }
+  .who { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .pin-error { color: var(--red); font-size: 13px; text-align: center; min-height: 18px; }
+
+  .home-header { background: var(--surface); border-radius: var(--radius); padding: 16px; margin-bottom: 20px; }
+  .pos-label { font-size: 12px; color: var(--text2); text-transform: uppercase; letter-spacing: 1px; }
+  .pos-name { font-size: 24px; font-weight: 700; color: var(--accent); margin-top: 2px; }
+  .last-order-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 20px; }
+  .last-order-block h3 { font-size: 13px; color: var(--text2); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+  
+  .order-row { display: flex; flex-direction: column; padding: 10px 0; border-bottom: 1px solid var(--border); gap: 4px; }
+  .order-row:last-child { border-bottom: none; }
+  .order-row-top { display: flex; justify-content: space-between; align-items: center; }
+  .order-comment { font-size: 13px; background: #222; color: #ffca28; padding: 4px 8px; border-radius: 6px; margin-top: 4px; display: inline-block; width: fit-content; }
+
+  .order-date { font-size: 14px; color: var(--text); }
+  .status-badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 20px; }
+  .status-received { background: #1a3a1a; color: var(--green); }
+  .status-preparing { background: #2a2010; color: var(--orange); }
+  .status-onway { background: #102040; color: var(--blue); }
+  .status-refused { background: #2a1010; color: var(--red); }
+  .status-flight { background: #2a1f40; color: #bc8cff; }
+  .status-delayed { background: #3a2410; color: #f0883e; }
+  .status-destroyed { background: #4a0f0f; color: #ff9a9a; }
+  .no-orders { color: var(--text2); font-size: 14px; text-align: center; padding: 12px 0; }
+
+  .btn { display: block; width: 100%; padding: 16px; border-radius: var(--radius); border: none; font-size: 16px; font-weight: 600; cursor: pointer; text-align: center; transition: opacity .15s; }
+  .btn:active { opacity: .8; }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-danger { background: #2a1010; color: var(--red); border: 1px solid #5a2020; }
+  .btn + .btn { margin-top: 10px; }
+  .btn-sm { padding: 8px 14px; font-size: 13px; width: auto; display: inline-block; }
+
+  .sub-tabs { display: flex; gap: 4px; margin-bottom: 14px; background: var(--surface2); padding: 4px; border-radius: 8px; width: fit-content; }
+  .sub-tab { padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; border: none; background: none; color: var(--text2); cursor: pointer; }
+  .sub-tab.active { background: var(--surface); color: var(--accent); }
+
+  .screen-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; gap: 12px; }
+  .back-btn { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; color: var(--text); cursor: pointer; font-size: 20px; line-height: 1; }
+  .screen-title { font-size: 18px; font-weight: 700; flex: 1; }
+  
+  /* УНІФІКОВАНІ СТИЛІ КОЛЬОРІВ ТОВАРУ */
+  .product-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .product-item.highlight-green { background: #1b3a22 !important; border-left: 5px solid var(--green) !important; }
+  .product-item.highlight-red { background: #3a1c1c !important; border-left: 5px solid var(--red) !important; }
+  .badge-skoroport { background: var(--red); color: #000; font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; display: inline-block; margin-top: 4px; }
+  
+  .product-name { font-size: 15px; font-weight: 500; flex: 1; }
+  .qty-control { display: flex; align-items: center; gap: 0; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .qty-btn { background: none; border: none; color: var(--text); font-size: 22px; font-weight: 700; width: 44px; height: 44px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .qty-btn:active { background: var(--border); }
+  .qty-val { min-width: 36px; text-align: center; font-size: 16px; font-weight: 600; color: var(--accent); }
+
+  .confirm-list { flex: 1; overflow-y: auto; margin-bottom: 16px; }
+  .confirm-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .confirm-item:last-child { border-bottom: none; }
+  .confirm-name { font-size: 15px; }
+  .confirm-qty { font-size: 15px; font-weight: 600; color: var(--accent); }
+
+  .order-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; }
+  .order-card-header { display: flex; justify-content: space-between; align-items: center; }
+  .order-card-items { font-size: 13px; color: var(--text2); margin-top: 6px; }
+
+  .logout-btn { margin-top: auto; padding-top: 20px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--green); color: #000; padding: 12px 24px; border-radius: 24px; font-size: 14px; font-weight: 600; z-index: 999; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .flex-row { display: flex; gap: 10px; }
+  .flex-row .btn { flex: 1; }
+
+  /* чат у замовленні */
+  .unread { background: var(--red); color: #fff; font-size: 11px; font-weight: 700; border-radius: 10px; min-width: 18px; height: 18px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; margin-left: 6px; vertical-align: middle; }
+  .chat { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+  .chat-list { display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow-y: auto; margin-bottom: 8px; }
+  .msg { max-width: 85%; padding: 7px 10px; border-radius: 10px; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+  .msg.mine { align-self: flex-end; background: #3a2e0e; color: #ffe7a3; border-bottom-right-radius: 3px; }
+  .msg.theirs { align-self: flex-start; background: var(--surface2); color: var(--text); border-bottom-left-radius: 3px; }
+  .msg-meta { font-size: 10px; color: var(--text2); margin-top: 2px; }
+  .chat-form { display: flex; gap: 6px; }
+  .chat-form input { flex: 1; min-width: 0; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 10px 12px; font-size: 14px; }
+  .chat-form input:focus { outline: none; border-color: var(--accent); }
+  .chat-empty { color: var(--text2); font-size: 13px; text-align: center; padding: 6px 0; }
+  .chat-toggle { margin-top: 10px; background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .menu-desc { font-size: 12px; color: var(--text2); margin-top: 3px; }
+  .badge-menu { background: var(--blue); color: #000; font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; display: inline-block; margin-left: 6px; vertical-align: middle; }
+  .section-label { font-size: 12px; color: var(--text2); text-transform: uppercase; letter-spacing: .5px; margin: 4px 0 8px; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div class="screen active" id="s-login">
+  <div class="login-wrap">
+    <div class="logo">
+      <div class="logo-icon">🍔🥤</div>
+      <h1>ПОСТАЧАННЯ</h1>
+      <p>Вхід через WhatsApp</p>
+    </div>
+    <div class="wa-box">
+      <div class="wa-known" id="wa-known"></div>
+      <button class="btn btn-primary" id="wa-start" onclick="waStart()">💬 Увійти через WhatsApp</button>
+      <div id="wa-step" style="display:none">
+        <div class="wa-hint">Надішліть боту повідомлення:</div>
+        <div class="wa-code" id="wa-code">ВХІД ……</div>
+        <a class="btn btn-primary" id="wa-open" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Відкрити WhatsApp і надіслати</a>
+        <div class="wa-hint" id="wa-wait">⏳ Очікуємо підтвердження від бота…</div>
+        <button class="btn btn-secondary" onclick="waCancel('')">Скасувати</button>
+      </div>
+    </div>
+    <div class="pin-error" id="pin-error"></div>
+  </div>
+</div>
+
+<div class="screen" id="s-home">
+  <div class="home-header" style="display:flex; justify-content:space-between; align-items:center;">
+    <div>
+      <div class="pos-label">Позиція</div>
+      <div class="pos-name" id="home-posid">—</div>
+      <div class="who" id="home-who"></div>
+    </div>
+  </div>
+  <div class="last-order-block">
+    <h3>Активні замовлення</h3>
+    <div id="home-orders-list"><div class="no-orders">Завантаження...</div></div>
+  </div>
+  <button class="btn btn-primary" onclick="goToProducts()">📋 Створити замовлення</button>
+  <button class="btn btn-secondary" onclick="goToOrdersList()">📦 Мої замовлення / Архів</button>
+  <div class="logout-btn"><button class="btn btn-danger" onclick="logout()">Вийти</button></div>
+</div>
+
+<!-- SCREEN: PRODUCTS -->
+<div class="screen" id="s-products">
+  <div class="screen-header">
+    <button class="back-btn" onclick="showScreen('s-home')">←</button>
+    <div class="screen-title">Оберіть продукты</div>
+  </div>
+  <div id="products-list" style="flex:1;overflow-y:auto;margin-bottom:16px;"></div>
+  <button class="btn btn-primary" onclick="goToConfirm()">Переглянути список →</button>
+</div>
+
+<div class="screen" id="s-confirm">
+  <div class="screen-header">
+    <button class="back-btn" onclick="showScreen('s-products')">←</button>
+    <div class="screen-title">Ваш список</div>
+  </div>
+  <div class="confirm-list" id="confirm-list"></div>
+  <div class="flex-row">
+    <button class="btn btn-secondary" onclick="showScreen('s-products')">← Назад</button>
+    <button class="btn btn-primary" onclick="submitOrder()">✓ Замовити</button>
+  </div>
+</div>
+
+<div class="screen" id="s-orders">
+  <div class="screen-header">
+    <button class="back-btn" onclick="showScreen('s-home')">←</button>
+    <div class="screen-title">Історія замовлень</div>
+  </div>
+  <div class="sub-tabs">
+    <button class="sub-tab active" id="client-sub-tab-active" onclick="setClientOrderView(false)">Активні</button>
+    <button class="sub-tab" id="client-sub-tab-archived" onclick="setClientOrderView(true)">Архів</button>
+  </div>
+  <div id="orders-list" style="flex:1;overflow-y:auto;"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = 'api/client.php';
+localStorage.removeItem('client_posId'); // старий формат входу без токена
+let state = {
+  pin: '',
+  token: localStorage.getItem('client_token') || '',
+  posId: localStorage.getItem('client_pos_name') || '',
+  products: [],
+  cart: {},   
+  orders: [],
+  archived: [],
+  currentScreen: 's-login',
+  viewArchivedList: false,
+  openChat: null
+};
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeId = s => String(s ?? '').replace(/[^A-Za-z0-9_.-]/g, '');
+
+// Посилання з WhatsApp: ?o=<замовлення> відкриває чат цього замовлення.
+const deepOrder = new URLSearchParams(location.search).get('o');
+
+window.addEventListener('DOMContentLoaded', async () => {
+  if (state.token) {
+    await enterHome();
+  } else if (deepOrder && localStorage.getItem('admin_token')) {
+    location.replace('admin/' + location.search); // посилання для адміна
+  } else {
+    showKnownPhone();
+  }
+});
+function renderPinDots() {}
+function showKnownPhone() {
+  const ph = localStorage.getItem('wa_phone'), nm = localStorage.getItem('wa_name');
+  document.getElementById('wa-known').textContent = ph ? `Ви входили як ${nm ? nm + ', ' : ''}+${ph}` : '';
+}
+async function enterHome() {
+  document.getElementById('home-posid').textContent = state.posId;
+  const ph = localStorage.getItem('wa_phone'), nm = localStorage.getItem('wa_name');
+  document.getElementById('home-who').textContent = ph ? `${nm ? nm + ' · ' : ''}+${ph}` : '';
+  showScreen('s-home');
+  await refreshCurrentScreen();
+  if (deepOrder && [...state.orders, ...state.archived].some(o => o.id === deepOrder)) {
+    openOrderChat(deepOrder);
+    history.replaceState(null, '', location.pathname);
+  }
+}
+
+// ---- вхід через WhatsApp ----
+let wa = null;
+function waShow(step) {
+  document.getElementById('wa-start').style.display = step ? 'none' : 'block';
+  document.getElementById('wa-step').style.display = step ? 'block' : 'none';
+}
+async function waStart() {
+  const err = document.getElementById('pin-error'); err.textContent = '';
+  const ua = (navigator.userAgent.match(/\(([^)]+)\)/) || [])[1] || 'Браузер';
+  const res = await api('wa_start', { device: ua.slice(0, 60) });
+  if (res.error) { err.textContent = res.error; return; }
+  wa = { id: res.requestId, until: Date.now() + res.expiresIn * 1000, timer: null };
+  document.getElementById('wa-code').textContent = res.text;
+  document.getElementById('wa-open').href = `https://wa.me/${res.bot}?text=${encodeURIComponent(res.text)}`;
+  waShow(true);
+  wa.timer = setTimeout(waPoll, 2000);
+}
+async function waPoll() {
+  if (!wa) return;
+  if (Date.now() > wa.until) { waCancel('Час вийшов. Спробуйте ще раз.'); return; }
+  const res = await api('wa_status', { requestId: wa.id });
+  if (!wa) return;
+  if (res.status === 'approved') { wa = null; waShow(false); await waDone(res); return; }
+  if (res.status === 'expired') { waCancel('Код застарів. Спробуйте ще раз.'); return; }
+  wa.timer = setTimeout(waPoll, 2000);
+}
+function waCancel(msg) {
+  if (wa && wa.timer) clearTimeout(wa.timer);
+  wa = null; waShow(false);
+  document.getElementById('pin-error').textContent = msg || '';
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && wa) { clearTimeout(wa.timer); waPoll(); } });
+async function waDone(res) {
+  localStorage.setItem('wa_phone', res.phone || '');
+  localStorage.setItem('wa_name', res.name || '');
+  if (res.role === 'admin') { localStorage.setItem('admin_token', res.token); location.href = 'admin/' + location.search; return; }
+  state.token = res.token;
+  state.posId = res.posId;
+  localStorage.setItem('client_token', res.token);
+  localStorage.setItem('client_pos_name', res.posId);
+  await enterHome();
+}
+function logout() {
+  if (state.token) api('logout', {});
+  resetSession('');
+}
+function resetSession(message) {
+  localStorage.removeItem('client_token');
+  localStorage.removeItem('client_pos_name');
+  state = { pin: '', token: '', posId: '', products: [], cart: {}, orders: [], archived: [], currentScreen: 's-login', viewArchivedList: false, openChat: null };
+  document.getElementById('pin-error').textContent = message;
+  showKnownPhone();
+  showScreen('s-login');
+}
+function showScreen(id) {
+  state.currentScreen = id;
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+async function refreshCurrentScreen() {
+  if (!state.token) return;
+  if (state.currentScreen === 's-home') await loadHomeOrders();
+  else if (state.currentScreen === 's-products') { await loadProducts(); renderProducts(); }
+  else if (state.currentScreen === 's-orders') { await loadHomeOrders(); renderOrdersList(); }
+}
+async function loadHomeOrders() {
+  const res = await api('my_orders', null);
+  if (res.error || !res.orders) return; // немає зв'язку: лишаємо те, що вже на екрані
+  state.orders = res.orders || [];
+  state.archived = res.archived || [];
+  renderHomeOrders();
+}
+function renderHomeOrders() {
+  const el = document.getElementById('home-orders-list');
+  const recent = state.orders.slice(0, 3);
+  if (!recent.length) { el.innerHTML = '<div class="no-orders">Активних замовлень немає</div>'; return; }
+  el.innerHTML = recent.map(o => {
+    const label = relativeDate(o.date);
+    const commentHtml = o.comment ? `<div class="order-comment">💬 Адмін: ${esc(o.comment)}</div>` : '';
+    const badge = o.unread ? `<span class="unread">${o.unread}</span>` : '';
+    return `<div class="order-row" style="cursor:pointer" onclick="openOrderChat('${safeId(o.id)}')"><div class="order-row-top"><span class="order-date">${label}</span><span><span class="status-badge status-${safeId(o.status)}">${esc(statusLabel(o.status))}</span>${badge}</span></div>${commentHtml}</div>`;
+  }).join('');
+}
+function relativeDate(dateStr) {
+  const d = new Date(dateStr); const now = new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const od = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const diff = Math.round((today - od) / 86400000);
+  if (diff === 0) return 'Сьогодні ' + d.toLocaleTimeString('uk', {hour:'2-digit',minute:'2-digit'});
+  if (diff === 1) return 'Вчора'; if (diff === 2) return 'Позавчора';
+  return d.toLocaleDateString('uk', {day:'2-digit',month:'2-digit',year:'numeric'});
+}
+function statusLabel(s) { return {preparing:'Готується', flight:'Замовлено виліт', onway:'На шляху', delayed:'Затримка', destroyed:'Знищено', refused:'Відмова', received:'Отримано'}[s] || s; }
+async function loadProducts() {
+  const res = await api('products', null);
+  state.products = res.products || [];
+}
+function goToProducts() { loadProducts().then(() => { renderProducts(); showScreen('s-products'); }); }
+
+// ОНОВЛЕНИЙ ВИВІД ПРОДУКТІВ
+function renderProducts() {
+  const el = document.getElementById('products-list');
+  
+  // Фільтруємо список: ховаємо продукти, які адмін зробив неактивними
+  const visibleProducts = state.products.filter(p => p.active !== false);
+
+  if (!visibleProducts.length) { 
+    el.innerHTML = '<div class="no-orders">Продукти не знайдено</div>'; 
+    return; 
+  }
+
+  const menus = visibleProducts.filter(p => p.kind === 'menu');
+  const plain = visibleProducts.filter(p => p.kind !== 'menu');
+  const row = p => {
+    const qty = state.cart[p.id] || 0;
+    // Виправлений синтаксис передачі класу кольору
+    const colorClass = p.color === 'green' || p.color === 'red' ? `highlight-${p.color}` : '';
+    const id = safeId(p.id);
+    const badge = p.color === 'red' ? '<br><span class="badge-skoroport">Скоропорт</span>' : '';
+    
+    return `<div class="product-item ${colorClass}">
+      <div class="product-name"><strong>${esc(p.name)}</strong>${p.kind === 'menu' ? '<span class="badge-menu">Меню</span>' : ''}${badge}${p.description ? `<div class="menu-desc">${esc(p.description)}</div>` : ''}<small style="display:block;color:var(--text2);font-size:12px">${esc(p.unit)}</small></div>
+      <div class="qty-control">
+        <button class="qty-btn" onclick="changeQty('${id}',-1)">−</button>
+        <div class="qty-val" id="qty-${id}">${qty}</div>
+        <button class="qty-btn" onclick="changeQty('${id}',1)">+</button>
+      </div>
+    </div>`;
+  };
+  el.innerHTML = (menus.length ? '<div class="section-label">Меню</div>' + menus.map(row).join('') + (plain.length ? '<div class="section-label" style="margin-top:14px">Продукти</div>' : '') : '')
+    + plain.map(row).join('');
+}
+
+function changeQty(id, delta) {
+  const cur = state.cart[id] || 0; const nv = Math.max(0, cur + delta);
+  if (nv === 0) delete state.cart[id]; else state.cart[id] = nv;
+  const el = document.getElementById('qty-' + id); if (el) el.textContent = nv;
+}
+function goToConfirm() {
+  const el = document.getElementById('confirm-list'); const items = Object.keys(state.cart);
+  if (!items.length) { showToast('Оберіть хоча б один продукт'); return; }
+  el.innerHTML = items.map(id => {
+    const p = state.products.find(x => x.id === id); if (!p) return '';
+    return `<div class="confirm-item"><span class="confirm-name">${esc(p.name)}${p.description ? `<div class="menu-desc">${esc(p.description)}</div>` : ''}</span><span class="confirm-qty">${state.cart[id]} ${esc(p.unit)}</span></div>`;
+  }).join('');
+  showScreen('s-confirm');
+}
+async function submitOrder() {
+  const items = Object.keys(state.cart).map(id => ({ productId: id, qty: state.cart[id] }));
+  const res = await api('order', { posId: state.posId, items });
+  if (res.error) { showToast('Помилка: ' + res.error); return; }
+  state.cart = {}; showToast('✓ Замовлення відправлено!'); await loadHomeOrders(); setTimeout(() => showScreen('s-home'), 1200);
+}
+async function goToOrdersList() { state.openChat = null; await loadHomeOrders(); setClientOrderView(false); showScreen('s-orders'); }
+async function openOrderChat(id) {
+  await loadHomeOrders();
+  state.openChat = id;
+  setClientOrderView(!!state.archived.find(o => o.id === id));
+  showScreen('s-orders');
+  markChatRead(id);
+}
+function toggleChat(id) {
+  state.openChat = state.openChat === id ? null : id;
+  renderOrdersList();
+  if (state.openChat) { markChatRead(id); document.getElementById('chat-input-' + id)?.focus(); }
+}
+async function markChatRead(id) {
+  const o = [...state.orders, ...state.archived].find(x => x.id === id);
+  if (!o || !o.unread) return;
+  o.unread = 0;
+  renderOrdersList(); renderHomeOrders();
+  await api('mark_read', { id });
+}
+async function sendChat(id) {
+  const input = document.getElementById('chat-input-' + id);
+  const text = input.value.trim();
+  if (!text) return;
+  input.disabled = true;
+  const res = await api('send_message', { id, text });
+  input.disabled = false;
+  if (res.error) { showToast('Помилка: ' + res.error); return; }
+  input.value = '';
+  for (const list of [state.orders, state.archived]) { const i = list.findIndex(x => x.id === id); if (i >= 0) list[i] = res.order; }
+  renderOrdersList(); renderHomeOrders();
+  document.getElementById('chat-input-' + id)?.focus();
+}
+function setClientOrderView(isArchive) {
+  state.viewArchivedList = isArchive;
+  document.getElementById('client-sub-tab-active').classList.toggle('active', !isArchive);
+  document.getElementById('client-sub-tab-archived').classList.toggle('active', isArchive);
+  renderOrdersList();
+}
+function renderOrdersList() {
+  const el = document.getElementById('orders-list'); const list = state.viewArchivedList ? state.archived : state.orders;
+  if (!list.length) { el.innerHTML = `<div class="no-orders">${state.viewArchivedList ? 'Архів порожній' : 'Активних замовлень немає'}</div>`; return; }
+  keepDrafts(() => {
+    el.innerHTML = list.map(o => {
+      const oid = safeId(o.id);
+      const items = (o.items || []).map(i => `${esc(i.name)} ${esc(i.qty)}${esc(i.unit)}`).join(', ');
+      const n = (o.messages || []).length;
+      const open = state.openChat === o.id;
+      const toggle = `<button class="chat-toggle" onclick="toggleChat('${oid}')">💬 ${open ? 'Згорнути чат' : (n ? 'Чат (' + n + ')' : 'Написати адміну')}${o.unread ? `<span class="unread">${o.unread}</span>` : ''}</button>`;
+      return `<div class="order-card"><div class="order-card-header"><span class="order-card-date">${relativeDate(o.date)}</span><span class="status-badge status-${safeId(o.status)}">${esc(statusLabel(o.status))}</span></div><div class="order-card-items">${items}</div>${toggle}${open ? chatHtml(o, 'client', 'sendChat') : ''}</div>`;
+    }).join('');
+  });
+  if (state.openChat && state.currentScreen === 's-orders') {
+    const o = list.find(x => x.id === state.openChat);
+    if (o && o.unread) markChatRead(o.id);
+  }
+}
+async function api(action, body) {
+  try {
+    const headers = {};
+    if (state.token) headers['X-Auth-Token'] = state.token;
+    const opts = body !== null ? { method: 'POST', headers: {...headers, 'Content-Type':'application/json'}, body: JSON.stringify(body) } : { method: 'GET', headers };
+    const r = await fetch(`${API}?action=${action}`, opts);
+    const res = await r.json().catch(() => ({ error: 'Помилка сервера' }));
+    if (r.status === 401 && action !== 'login') { resetSession(res.error || 'Увійдіть знову'); return { error: res.error || 'Увійдіть знову' }; }
+    return res;
+  } catch(e) { return { error: 'Мережева помилка' }; }
+}
+// ---- автооновлення: кожні 30 с, поки сторінка на екрані, і одразу при поверненні на неї ----
+setInterval(() => { if (!document.hidden) refreshQuiet(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshQuiet(); });
+
+// Сповіщення на тесті йдуть через WhatsApp-бота, а не через браузер.
+function enablePush() {}
+
+async function refreshQuiet() {
+  if (!state.token) return;
+  await loadHomeOrders();
+  if (state.currentScreen === 's-orders') renderOrdersList();
+}
+
+// ---- чат у замовленні ----
+function msgTime(s) {
+  const d = new Date(String(s).replace(' ', 'T'));
+  if (isNaN(d)) return '';
+  return d.toLocaleDateString('uk', {day:'2-digit', month:'2-digit'}) + ' ' + d.toLocaleTimeString('uk', {hour:'2-digit', minute:'2-digit'});
+}
+function chatHtml(o, me, sendFn) {
+  const oid = safeId(o.id);
+  const msgs = o.messages || [];
+  const list = msgs.length
+    ? msgs.map(m => `<div class="msg ${m.from === me ? 'mine' : 'theirs'}">${esc(m.text)}<div class="msg-meta">${esc(m.name || (m.from === 'admin' ? 'Адмін' : o.posId))} · ${msgTime(m.at)}</div></div>`).join('')
+    : '<div class="chat-empty">Повідомлень ще немає</div>';
+  return `<div class="chat"><div class="chat-list" id="chat-list-${oid}">${list}</div>
+    <form class="chat-form" onsubmit="event.preventDefault(); ${sendFn}('${oid}')">
+      <input id="chat-input-${oid}" maxlength="500" placeholder="Повідомлення..." autocomplete="off">
+      <button class="btn btn-primary btn-sm" style="width:auto;display:inline-block">➤</button>
+    </form></div>`;
+}
+function scrollChats() { document.querySelectorAll('.chat-list').forEach(l => l.scrollTop = l.scrollHeight); }
+function keepDrafts(render) {
+  const drafts = {}; let focused = null;
+  document.querySelectorAll('[id^="chat-input-"]').forEach(i => { drafts[i.id] = i.value; if (document.activeElement === i) focused = i.id; });
+  render();
+  for (const [id, v] of Object.entries(drafts)) { const i = document.getElementById(id); if (i) i.value = v; }
+  if (focused) document.getElementById(focused)?.focus();
+  scrollChats();
+}
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+</script>
+</body>
+</html>

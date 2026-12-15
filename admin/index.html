@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>🍔🥤 Адмін — Постачання</title>
+<style>
+  :root {
+    --bg: #0d1117; --surface: #161b22; --surface2: #21262d; --border: #30363d;
+    --accent: #e6a817; --text: #e6edf3; --text2: #8b949e;
+    --green: #3fb950; --red: #f85149; --blue: #58a6ff; --orange: #e6a817;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; min-height: 100dvh; }
+
+  #auth-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100dvh; padding: 20px; }
+
+  .app { display: none; flex-direction: column; min-height: 100dvh; }
+  .app.authenticated { display: flex; }
+  .switcher { display: inline-flex; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 3px; gap: 3px; }
+  .switcher a { padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--text2); text-decoration: none; }
+  .switcher a.on { background: var(--accent); color: #000; }
+  .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .topbar-title { font-size: 16px; font-weight: 700; color: var(--accent); }
+  .tabs { display: flex; gap: 4px; background: var(--surface2); border-bottom: 1px solid var(--border); padding: 8px 12px; overflow-x: auto; }
+  .tab { padding: 8px 16px; border-radius: 8px; border: none; background: none; color: var(--text2); font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .15s, color .15s; }
+  .tab.active { background: var(--accent); color: #000; }
+  .tab-content { display: none; padding: 16px; flex: 1; }
+  .tab-content.active { display: block; }
+
+  @media (min-width: 768px) {
+    .app { flex-direction: row; flex-wrap: wrap; }
+    .topbar { width: 100%; flex-shrink: 0; }
+    .tabs { flex-direction: column; width: 200px; background: var(--surface); border-right: 1px solid var(--border); border-bottom: none; padding: 16px 12px; gap: 6px; position: sticky; top: 57px; height: calc(100vh - 57px); overflow-y: auto; }
+    .tab { text-align: left; }
+    .tab-content { flex: 1; padding: 24px; overflow-y: auto; max-height: calc(100vh - 57px); }
+  }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+  .card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; cursor: pointer; }
+  .card-title { font-size: 15px; font-weight: 600; }
+  .card-sub { font-size: 12px; color: var(--text2); margin-top: 4px; }
+  .card-body { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 14px; display: none; }
+  .card-body.open { display: block; }
+
+  .status-badge { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 20px; white-space: nowrap; }
+  .status-received { background: #1a3a1a; color: var(--green); }
+  .status-preparing { background: #2a2010; color: var(--orange); }
+  .status-onway { background: #102040; color: var(--blue); }
+  .status-refused { background: #2a1010; color: var(--red); }
+  .status-flight { background: #2a1f40; color: #bc8cff; }
+  .status-delayed { background: #3a2410; color: #f0883e; }
+  .status-destroyed { background: #4a0f0f; color: #ff9a9a; }
+
+  .status-select { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .status-opt { padding: 7px 12px; border-radius: 8px; border: 2px solid var(--border); background: var(--surface2); color: var(--text2); font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s; }
+  .status-opt.active { border-color: var(--accent); color: var(--accent); }
+
+  .comment-block { margin-bottom: 14px; display: flex; gap: 6px; }
+
+  .check-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .check-item:last-child { border-bottom: none; }
+  .check-item input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+  .check-label { font-size: 14px; flex: 1; }
+  .check-qty { font-size: 14px; font-weight: 600; color: var(--accent); }
+
+  .filter-bar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
+  .filter-bar select, .filter-bar input { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 8px 12px; font-size: 14px; flex: 1; min-width: 120px; }
+
+  .sub-tabs { display: flex; gap: 4px; margin-bottom: 14px; background: var(--surface2); padding: 4px; border-radius: 8px; width: fit-content; }
+  .sub-tab { padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; border: none; background: none; color: var(--text2); cursor: pointer; }
+  .sub-tab.active { background: var(--surface); color: var(--accent); }
+
+  .form-slide { overflow: hidden; max-height: 0; transition: max-height .3s ease; }
+  .form-slide.open { max-height: 700px; }
+  .form-inner { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .form-row { display: flex; gap: 8px; }
+  .inp { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 10px 12px; font-size: 14px; width: 100%; }
+  .inp:focus { outline: none; border-color: var(--accent); }
+  .btn { padding: 10px 18px; border-radius: 8px; border: none; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity .15s; display: inline-block; text-align: center; }
+  .btn:active { opacity: .8; }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-danger { background: #2a1010; color: var(--red); border: 1px solid #5a2020; font-size: 12px; padding: 6px 10px; }
+  .btn-sm { font-size: 12px; padding: 6px 10px; }
+
+  .pin-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .pin-row:last-child { border-bottom: none; }
+  .pin-code { font-weight: 700; color: var(--accent); font-family: monospace; }
+  
+  /* СТИЛІ КОЛЬОРОВОГО ВИДІЛЕННЯ */
+  .highlight-green { background: #1b3a22 !important; border-left: 4px solid var(--green) !important; }
+  .highlight-red { background: #3a1c1c !important; border-left: 4px solid var(--red) !important; }
+  .prod-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--border); gap: 8px; border-radius: 6px; margin-bottom: 4px; }
+  .prod-row:last-child { border-bottom: none; margin-bottom: 0; }
+  .prod-row.inactive { opacity: 0.4; border-left: 4px solid #555; background: #10141a; } /* Стиль для неактивного */
+  .prod-name { font-size: 14px; flex: 1; }
+  .prod-unit { font-size: 12px; color: var(--text2); margin-right: 8px; }
+  .badge-skoroport { background: var(--red); color: #000; font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 4px; margin-left: 6px; text-transform: uppercase; }
+  .badge-inactive { background: #444; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 4px; margin-left: 6px; }
+
+  .sect-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .sect-title { font-size: 16px; font-weight: 700; }
+  .empty { color: var(--text2); text-align: center; padding: 30px; font-size: 14px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--green); color: #000; padding: 10px 20px; border-radius: 20px; font-size: 13px; font-weight: 600; z-index: 9999; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+
+  @media (min-width: 768px) {
+    .orders-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  }
+
+  /* чат у замовленні */
+  .unread { background: var(--red); color: #fff; font-size: 11px; font-weight: 700; border-radius: 10px; min-width: 18px; height: 18px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; margin-left: 6px; vertical-align: middle; }
+  .chat { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+  .chat-list { display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow-y: auto; margin-bottom: 8px; }
+  .msg { max-width: 85%; padding: 7px 10px; border-radius: 10px; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+  .msg.mine { align-self: flex-end; background: #3a2e0e; color: #ffe7a3; border-bottom-right-radius: 3px; }
+  .msg.theirs { align-self: flex-start; background: var(--surface2); color: var(--text); border-bottom-left-radius: 3px; }
+  .msg-meta { font-size: 10px; color: var(--text2); margin-top: 2px; }
+  .chat-form { display: flex; gap: 6px; }
+  .chat-form input { flex: 1; min-width: 0; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 10px 12px; font-size: 14px; }
+  .chat-form input:focus { outline: none; border-color: var(--accent); }
+  .chat-empty { color: var(--text2); font-size: 13px; text-align: center; padding: 6px 0; }
+  .chat-toggle { margin-top: 10px; background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .menu-desc { font-size: 12px; color: var(--text2); margin-top: 3px; }
+  .badge-menu { background: var(--blue); color: #000; font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; display: inline-block; margin-left: 6px; vertical-align: middle; }
+  .section-label { font-size: 12px; color: var(--text2); text-transform: uppercase; letter-spacing: .5px; margin: 4px 0 8px; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div id="auth-screen">
+  <div class="card" style="width:100%; max-width:340px; text-align:center;">
+    <h3 style="margin-bottom:16px; color:var(--accent)">Вхід в Адмін-панель</h3>
+    <input type="password" id="admin-pass-input" class="inp" placeholder="Введіть пароль" style="margin-bottom:12px; text-align:center;" onkeydown="if(event.key==='Enter')tryAdminLogin()">
+    <button class="btn btn-primary" style="width:100%" onclick="tryAdminLogin()">Увійти</button>
+    <div id="auth-error" style="color:var(--red); font-size:13px; margin-top:10px; min-height:18px"></div>
+  </div>
+</div>
+
+<div class="app" id="app-content">
+  <div class="topbar">
+    <div class="topbar-title">🍔🥤 АДМІН</div>
+    <div class="switcher"><a class="on">Постачання</a><a href="calendar.html">Графік</a></div>
+    <div>
+      <button class="btn btn-danger btn-sm" onclick="adminLogout()">Вийти</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('orders', this)">📦 Замовлення</button>
+    <button class="tab" onclick="switchTab('products', this)">🥫 Продукти</button>
+    <button class="tab" onclick="switchTab('settings', this)">⚙️ Налаштування</button>
+  </div>
+
+  <!-- ORDERS -->
+  <div class="tab-content active" id="tab-orders">
+    <div class="filter-bar">
+      <button class="btn btn-secondary btn-sm" style="flex:none" onclick="printSheet()">🖨 Для друку</button>
+      <select id="filter-pos" onchange="renderOrders()">
+        <option value="">Всі позиції</option>
+      </select>
+      <div class="sub-tabs">
+        <button class="sub-tab active" id="sub-tab-active" onclick="setOrderView(false)">Активні</button>
+        <button class="sub-tab" id="sub-tab-archived" onclick="setOrderView(true)">Архів</button>
+      </div>
+    </div>
+    <div id="orders-container"><div class="empty">Завантаження...</div></div>
+  </div>
+
+  <!-- PRODUCTS -->
+  <div class="tab-content" id="tab-products">
+    <div class="sect-header">
+      <div class="sect-title" id="form-action-title">Продукти</div>
+      <button class="btn btn-primary" onclick="openAddProduct()">+ Додати новий</button>
+    </div>
+    <div class="form-slide" id="add-product-form">
+      <div class="form-inner">
+        <input type="hidden" id="edit-prod-id" value="">
+        <input class="inp" id="prod-name" placeholder="Назва продукту" />
+        <input class="inp" id="prod-unit" placeholder="Одиниця виміру (кг, шт, л...)" />
+        
+        <select class="inp" id="prod-kind" onchange="document.getElementById('prod-desc').placeholder = this.value === 'menu' ? 'Склад меню, напр.: Вода 6 бут, сухпай 3 шт, бенз 3 бут.' : 'Опис (необов\'язково)'">
+          <option value="product">Продукт</option>
+          <option value="menu">Меню (набір)</option>
+        </select>
+        <textarea class="inp" id="prod-desc" rows="2" maxlength="300" placeholder="Опис (необов'язково)" style="resize:vertical; font-family:inherit"></textarea>
+        <select class="inp" id="prod-color">
+          <option value="none">Без відмітки</option>
+          <option value="green">Зелений колір</option>
+          <option value="red">Червоний (Скоропорт)</option>
+        </select>
+
+        <!-- Галка активності продукту -->
+        <label style="display:flex; align-items:center; gap:8px; font-size:14px; padding: 4px; cursor:pointer;">
+          <input type="checkbox" id="prod-active" checked style="width:18px; height:18px; accent-color:var(--accent);"> Активний продукт (відображається у клієнта)
+        </label>
+
+        <div class="form-row">
+          <button class="btn btn-primary" onclick="saveProductForm()">✓ Зберегти</button>
+          <button class="btn btn-secondary" onclick="closeProductForm()">Відмінити</button>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="products-list" style="padding: 10px;"><div class="empty">Завантаження...</div></div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="tab-content" id="tab-settings">
+    <div class="sect-header">
+      <div class="sect-title">Пін-коди позицій (6 цифр)</div>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-size:13px;color:var(--text2);margin-bottom:12px">Додати новий пін-код</div>
+      <div class="form-row" style="margin-bottom:8px">
+        <input class="inp" id="new-pin" placeholder="Пін-код (6 знаків)" maxlength="6" />
+        <input class="inp" id="new-posid" placeholder="Ідентифікатор (напр. АЛЬФА-1)" />
+      </div>
+      <button class="btn btn-primary" onclick="addPin()">+ Додати</button>
+    </div>
+    <div class="card" id="pins-list"><div class="empty">Завантаження...</div></div>
+
+    <div class="sect-header" style="margin-top:24px">
+      <div class="sect-title">Пароль адміна</div>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="form-row" style="margin-bottom:8px; flex-wrap:wrap">
+        <input class="inp" type="password" id="pass-current" placeholder="Поточний пароль" autocomplete="current-password" style="flex:1; min-width:160px" />
+        <input class="inp" type="password" id="pass-new" placeholder="Новий пароль (від 8 символів)" autocomplete="new-password" style="flex:1; min-width:160px" />
+      </div>
+      <button class="btn btn-primary" onclick="changePassword()">Змінити пароль</button>
+      <div style="font-size:12px;color:var(--text2);margin-top:8px">Після зміни інші пристрої адміна вийдуть із системи.</div>
+    </div>
+
+    <div class="sect-header" style="margin-top:24px">
+      <div class="sect-title">Стан сервера і сповіщень</div>
+    </div>
+    <div class="card">
+      <div id="diag" style="font-size:13px; line-height:1.8; margin-bottom:12px"><div class="empty">Завантаження...</div></div>
+      <button class="btn btn-secondary btn-sm" onclick="pushTest()">🔔 Надіслати тестове сповіщення на мої пристрої</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '../api/admin.php';
+let allOrders = [], archivedOrders = [], allProducts = [], allPins = [], currentTab = 'orders';
+let viewArchived = false;
+const openCards = new Set();
+// Посилання з WhatsApp: ?o=<замовлення> одразу розгортає це замовлення.
+const deepOrder = new URLSearchParams(location.search).get('o');
+if (deepOrder) { openCards.add(deepOrder); history.replaceState(null, '', location.pathname); }
+localStorage.removeItem('admin_password'); // старий формат: пароль більше не зберігається в браузері
+let adminToken = localStorage.getItem('admin_token') || '';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeId = s => String(s ?? '').replace(/[^A-Za-z0-9_.-]/g, '');
+
+function checkAuth() {
+  if (adminToken) {
+    document.getElementById('auth-screen').style.display = 'none';
+    document.getElementById('app-content').classList.add('authenticated');
+    loadOrders();
+    enablePush(false);
+  } else {
+    document.getElementById('auth-screen').style.display = 'flex';
+    document.getElementById('app-content').classList.remove('authenticated');
+  }
+}
+
+async function tryAdminLogin() {
+  const input = document.getElementById('admin-pass-input');
+  const errEl = document.getElementById('auth-error');
+  const pass = input.value;
+  if(!pass) return;
+  errEl.textContent = '';
+  try {
+    const r = await fetch(`${API}?action=login`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({password: pass})
+    });
+    const res = await r.json().catch(() => ({ error: 'Помилка сервера' }));
+    if (res.error) { errEl.textContent = res.error; return; }
+    input.value = '';
+    adminToken = res.token;
+    localStorage.setItem('admin_token', res.token);
+    checkAuth();
+  } catch(e) { errEl.textContent = 'Помилка з’єднання'; }
+}
+
+function clearSession() {
+  localStorage.removeItem('admin_token');
+  adminToken = '';
+  location.reload();
+}
+
+async function adminLogout() {
+  await api('logout', {});
+  clearSession();
+}
+
+function switchTab(name, btn) {
+  currentTab = name;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+  refreshCurrentTab();
+}
+
+function setOrderView(isArchive) {
+  viewArchived = isArchive;
+  document.getElementById('sub-tab-active').classList.toggle('active', !isArchive);
+  document.getElementById('sub-tab-archived').classList.toggle('active', isArchive);
+  renderOrders();
+}
+
+// Автооновлення: кожні 30 с, поки сторінка на екрані, і одразу при поверненні на неї.
+function autoRefresh() { if (!document.hidden && adminToken && currentTab === 'orders') loadOrders(); }
+setInterval(autoRefresh, 30000);
+document.addEventListener('visibilitychange', autoRefresh);
+
+function refreshCurrentTab() {
+  if (currentTab === 'orders') loadOrders();
+  if (currentTab === 'products') loadProducts();
+  if (currentTab === 'settings') { loadPins(); loadDiagnostics(); }
+}
+
+async function loadOrders() {
+  const res = await api('orders');
+  if (res.error || !res.orders) return; // немає зв'язку: лишаємо те, що вже на екрані
+  allOrders = res.orders || [];
+  archivedOrders = res.archived || [];
+  populatePosFilter();
+  renderOrders();
+}
+
+function populatePosFilter() {
+  const sel = document.getElementById('filter-pos');
+  const cur = sel.value;
+  const combined = [...allOrders, ...archivedOrders];
+  const ids = [...new Set(combined.map(o => o.posId))].sort();
+  sel.innerHTML = '<option value="">Всі позиції</option>' + ids.map(id => `<option value="${esc(id)}" ${id===cur?'selected':''}>${esc(id)}</option>`).join('');
+}
+
+function renderOrders() {
+  const filterPos = document.getElementById('filter-pos').value;
+  let orders = viewArchived ? archivedOrders : allOrders;
+  if (filterPos) orders = orders.filter(o => o.posId === filterPos);
+  const el = document.getElementById('orders-container');
+  if (!orders.length) { el.innerHTML = `<div class="empty">${viewArchived ? 'Архів порожній' : 'Замовлень немає'}</div>`; return; }
+  keepDrafts(() => { el.innerHTML = '<div class="orders-grid">' + orders.map(o => orderCard(o)).join('') + '</div>'; });
+  for (const o of orders) if (o.unread && openCards.has(o.id)) markChatRead(o.id);
+}
+
+function orderCard(o) {
+  const oid = safeId(o.id);
+  const d = new Date(o.date);
+  const dateStr = d.toLocaleDateString('uk', {day:'2-digit',month:'2-digit',year:'numeric'}) + ' ' + d.toLocaleTimeString('uk', {hour:'2-digit',minute:'2-digit'});
+  const statusLabels = {preparing:'Готується', flight:'Замовлено виліт', onway:'На шляху', delayed:'Затримка', destroyed:'Знищено', refused:'Відмова', received:'Отримано'};
+  const statusOpts = Object.entries(statusLabels).filter(([k]) => k !== 'received' || o.status === 'received').map(([k,v]) =>
+    `<div class="status-opt ${o.status===k?'active':''}" onclick="setStatus('${oid}','${k}',this)">${v}</div>`
+  ).join('');
+  const items = (o.items||[]).map(item => {
+    const checked = (o.checks||[]).includes(item.productId) ? 'checked' : '';
+    return `<div class="check-item">
+      <input type="checkbox" ${checked} onchange="toggleCheck('${oid}','${safeId(item.productId)}',this)">
+      <span class="check-label">${esc(item.name)}${item.desc ? `<div class="menu-desc">${esc(item.desc)}</div>` : ''}</span>
+      <span class="check-qty">${esc(item.qty)} ${esc(item.unit)}</span>
+    </div>`;
+  }).join('');
+
+  const archiveBtn = o.archived 
+    ? `<button class="btn btn-secondary btn-sm" style="width:100%; margin-top:12px" onclick="toggleArchive('${oid}', false)">↩️ Повернути з архіву</button>`
+    : `<button class="btn btn-danger btn-sm" style="width:100%; margin-top:12px; background:#21262d; border-color:#30363d; color:var(--text2);" onclick="toggleArchive('${oid}', true)">📁 В архів</button>`;
+
+  return `<div class="card">
+    <div class="card-header" onclick="toggleCard(this, '${oid}')">
+      <div>
+        <div class="card-title">${esc(o.posId)}${o.by && o.by.name ? ` <span style="font-weight:400;color:var(--text2);font-size:12px">· ${esc(o.by.name)}</span>` : ''}</div>
+        <div class="card-sub">${dateStr}</div>
+      </div>
+      <span><span class="status-badge status-${safeId(o.status)}">${esc(statusLabels[o.status]||o.status)}</span>${o.unread ? `<span class="unread" title="Нові повідомлення">${o.unread}</span>` : ''}</span>
+    </div>
+    <div class="card-body ${openCards.has(o.id) ? 'open' : ''}">
+      <div style="font-size:12px;color:var(--text2);margin-bottom:8px;font-weight:600">СТАТУС</div>
+      <div class="status-select">${statusOpts}</div>
+      
+      <div style="font-size:12px;color:var(--text2);margin-bottom:4px;font-weight:600">ЧАТ З ПОЗИЦІЄЮ</div>
+      ${chatHtml(o, 'admin', 'sendChat')}
+      <div style="height:14px"></div>
+
+      <div style="font-size:12px;color:var(--text2);margin-bottom:4px;font-weight:600">ПОЗИЦІЇ</div>
+      ${items}
+      
+      ${archiveBtn}
+    </div>
+  </div>`;
+}
+
+function toggleCard(header, id) {
+  const open = header.nextElementSibling.classList.toggle('open');
+  if (open) { openCards.add(id); markChatRead(id); scrollChats(); } else openCards.delete(id);
+}
+
+async function markChatRead(id) {
+  const o = [...allOrders, ...archivedOrders].find(x => x.id === id);
+  if (!o || !o.unread) return;
+  o.unread = 0;
+  renderOrders();
+  await api('mark_read', { id });
+}
+
+async function sendChat(id) {
+  const input = document.getElementById('chat-input-' + id);
+  const text = input.value.trim();
+  if (!text) return;
+  input.disabled = true;
+  const res = await api('send_message', { id, text });
+  input.disabled = false;
+  if (res.error) { showToast('Помилка: ' + res.error); return; }
+  input.value = '';
+  for (const list of [allOrders, archivedOrders]) { const i = list.findIndex(x => x.id === id); if (i >= 0) list[i] = res.order; }
+  renderOrders();
+  document.getElementById('chat-input-' + id)?.focus();
+}
+
+async function printSheet() {
+  const w = window.open('', '_blank');
+  if (!w) { showToast('Браузер заблокував нове вікно — дозвольте спливаючі вікна'); return; }
+  w.document.write('<p style="font-family:sans-serif;padding:20px">Завантаження...</p>');
+  const res = await api('print_sheet');
+  if (res.error || !res.html) { w.close(); showToast('Помилка: ' + (res.error || 'немає даних')); return; }
+  w.document.open(); w.document.write(res.html); w.document.close();
+  setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 500);
+}
+
+async function setStatus(orderId, status, el) {
+  const res = await api('order_status', {id: orderId, status});
+  if (res.error) { showToast('Помилка: ' + res.error); return; }
+  let o = allOrders.find(x => x.id === orderId) || archivedOrders.find(x => x.id === orderId);
+  if (o) o.status = status;
+  const card = el.closest('.card');
+  card.querySelectorAll('.status-opt').forEach(s => s.classList.remove('active'));
+  el.classList.add('active');
+  const badge = card.querySelector('.status-badge');
+  const labels = {preparing:'Готується', flight:'Замовлено виліт', onway:'На шляху', delayed:'Затримка', destroyed:'Знищено', refused:'Відмова', received:'Отримано'};
+  badge.textContent = labels[status];
+  badge.className = 'status-badge status-' + status;
+  showToast('Статус оновлено');
+}
+
+async function toggleArchive(orderId, archiveState) {
+  const res = await api('order_archive', {id: orderId, archive: archiveState});
+  if (res.error) { showToast('Помилка: ' + res.error); return; }
+  showToast(archiveState ? 'Переміщено в архів' : 'Повернуто з архіву');
+  loadOrders();
+}
+
+async function toggleCheck(orderId, productId, checkbox) {
+  let o = allOrders.find(x => x.id === orderId) || archivedOrders.find(x => x.id === orderId);
+  if (!o) return;
+  o.checks = o.checks || [];
+  if (checkbox.checked) {
+    if (!o.checks.includes(productId)) o.checks.push(productId);
+  } else {
+    o.checks = o.checks.filter(c => c !== productId);
+  }
+  await api('order_checks', {id: orderId, checks: o.checks});
+}
+
+async function loadProducts() {
+  const res = await api('products');
+  allProducts = res.products || [];
+  renderProducts();
+}
+
+function renderProducts() {
+  const el = document.getElementById('products-list');
+  if (!allProducts.length) { el.innerHTML = '<div class="empty">Продуктів немає</div>'; return; }
+  el.innerHTML = allProducts.map(p => {
+    const isAct = p.active !== false;
+    let classes = ['prod-row'];
+    if (!isAct) classes.push('inactive');
+    else if (p.color === 'green' || p.color === 'red') classes.push(`highlight-${p.color}`);
+    const pid = safeId(p.id);
+    
+    const badgeSkoroport = (isAct && p.color === 'red') ? '<span class="badge-skoroport">Скоропорт</span>' : '';
+    const badgeInactive = !isAct ? '<span class="badge-inactive">Вимкнено</span>' : '';
+
+    return `
+    <div class="${classes.join(' ')}" style="display: flex; align-items: center; gap: 12px;">
+      <input type="checkbox" ${isAct ? 'checked' : ''} onchange="toggleProductStatus('${pid}', this)" style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--accent); flex-shrink: 0;">
+      
+      <span class="prod-name"><strong>${esc(p.name)}</strong>${p.kind === 'menu' ? '<span class="badge-menu">Меню</span>' : ''} ${badgeSkoroport}${badgeInactive} <span class="prod-unit">(${esc(p.unit)})</span>${p.description ? `<div class="menu-desc">${esc(p.description)}</div>` : ''}</span>
+      
+      <div style="display: flex; gap: 6px; flex-shrink: 0;">
+        <button class="btn btn-secondary btn-sm" onclick="startEditProduct('${pid}')">Редагувати</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteProduct('${pid}')">Видалити</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openAddProduct() {
+  document.getElementById('form-action-title').textContent = 'Додати продукт';
+  document.getElementById('edit-prod-id').value = '';
+  document.getElementById('prod-name').value = '';
+  document.getElementById('prod-unit').value = '';
+  document.getElementById('prod-color').value = 'none';
+  document.getElementById('prod-kind').value = 'product';
+  document.getElementById('prod-desc').value = '';
+  document.getElementById('prod-active').checked = true;
+  document.getElementById('add-product-form').classList.add('open');
+}
+
+async function toggleProductStatus(id, checkboxElement) {
+  checkboxElement.disabled = true; // блокуємо від подвійних кліків
+  
+  const res = await api('toggle_product_status', { id });
+  
+  checkboxElement.disabled = false;
+  
+  if (res.error) {
+    showToast('Помилка: ' + res.error);
+    checkboxElement.checked = !checkboxElement.checked; // відкочуємо назад у разі збою
+    return;
+  }
+  
+  // Оновлюємо статус у локальному масиві даних
+  const prod = allProducts.find(p => p.id === id);
+  if (prod) prod.active = res.active;
+  
+  showToast(res.active ? 'Продукт активовано' : 'Продукт деактивовано');
+  
+  // Перемальовуємо список товарів, щоб оновилися класи та бейджі
+  renderProducts();
+}
+
+function startEditProduct(id) {
+  const p = allProducts.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('form-action-title').textContent = 'Редагувати продукт';
+  document.getElementById('edit-prod-id').value = id;
+  document.getElementById('prod-name').value = p.name;
+  document.getElementById('prod-unit').value = p.unit;
+  document.getElementById('prod-color').value = p.color || 'none';
+  document.getElementById('prod-kind').value = p.kind === 'menu' ? 'menu' : 'product';
+  document.getElementById('prod-desc').value = p.description || '';
+  document.getElementById('prod-active').checked = p.active !== false;
+  document.getElementById('add-product-form').classList.add('open');
+}
+
+function closeProductForm() {
+  document.getElementById('add-product-form').classList.remove('open');
+}
+
+async function saveProductForm() {
+  const id = document.getElementById('edit-prod-id').value;
+  const name = document.getElementById('prod-name').value.trim();
+  const unit = document.getElementById('prod-unit').value.trim();
+  const color = document.getElementById('prod-color').value;
+  const active = document.getElementById('prod-active').checked;
+  const kind = document.getElementById('prod-kind').value;
+  const description = document.getElementById('prod-desc').value.trim();
+  if (!name || !unit) { showToast('Заповніть всі поля'); return; }
+
+  if (id) {
+    const res = await api('edit_product', {id, name, unit, color, active, kind, description});
+    if (res.error) { showToast('Помилка: ' + res.error); return; }
+    const idx = allProducts.findIndex(p => p.id === id);
+    if(idx !== -1) allProducts[idx] = res.product;
+    showToast('Продукт змінено');
+  } else {
+    const res = await api('products', {name, unit, color, active, kind, description});
+    if (res.error) { showToast('Помилка: ' + res.error); return; }
+    allProducts.push(res.product);
+    showToast('Продукт додано');
+  }
+  closeProductForm();
+  renderProducts();
+}
+
+async function deleteProduct(id) {
+  if (!confirm('Видалити продукт?')) return;
+  const res = await api('delete_product', {id});
+  if (res.error) { showToast('Помилка: ' + res.error); return; }
+  allProducts = allProducts.filter(p => p.id !== id);
+  renderProducts();
+  showToast('Видалено');
+}
+
+async function loadPins() {
+  const res = await api('pins');
+  allPins = res.pins || [];
+  renderPins();
+}
+function renderPins() {
+  const el = document.getElementById('pins-list');
+  if (!allPins.length) { el.innerHTML = '<div class="empty">Пін-кодів немає</div>'; return; }
+  el.innerHTML = allPins.map(p => `
+    <div class="pin-row">
+      <div><span class="pin-code">${esc(p.pin)}</span> → <span>${esc(p.id)}</span></div>
+      <button class="btn btn-danger" onclick="deletePin('${safeId(p.pin)}')">Видалити</button>
+    </div>`).join('');
+}
+async function addPin() {
+  const pin = document.getElementById('new-pin').value.trim();
+  const posId = document.getElementById('new-posid').value.trim();
+  if (!/^\d{6}$/.test(pin)) { showToast('Пін-код повинен містити 6 цифр'); return; }
+  if (!pin || !posId) { showToast('Заповніть обидва поля'); return; }
+  const res = await api('pins', {pin, id: posId});
+  if (res.error) { showToast('Помилка: ' + res.error); return; }
+  allPins.push({pin, id: posId});
+  document.getElementById('new-pin').value = '';
+  document.getElementById('new-posid').value = '';
+  renderPins();
+  showToast('Пін-код додано');
+}
+async function deletePin(pin) {
+  if (!confirm(`Видалити пін-код ${pin}? Позиція, що ним користується, вийде із системи.`)) return;
+  const res = await api('delete_pin', {pin});
+  if (res.error) { showToast('Помилка: ' + res.error); return; }
+  allPins = allPins.filter(p => p.pin !== pin);
+  renderPins();
+  showToast('Видалено');
+}
+async function api(action, body) {
+  try {
+    const method = body ? 'POST' : 'GET';
+    const opts = { method, headers: {'X-Auth-Token': adminToken} };
+    if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+    const r = await fetch(`${API}?action=${action}`, opts);
+    if (r.status === 401 && action !== 'logout' && action !== 'change_password') { clearSession(); return {}; }
+    return await r.json().catch(() => ({ error: 'Помилка сервера' }));
+  } catch(e) { return { error: 'Мережева помилка' }; }
+}
+
+async function changePassword() {
+  const current = document.getElementById('pass-current').value;
+  const nw = document.getElementById('pass-new').value;
+  if (nw.length < 8) { showToast('Новий пароль має бути від 8 символів'); return; }
+  const res = await api('change_password', {current, new: nw});
+  if (res.error) { showToast('Помилка: ' + res.error); return; }
+  document.getElementById('pass-current').value = '';
+  document.getElementById('pass-new').value = '';
+  showToast('Пароль змінено');
+}
+
+async function loadDiagnostics() {
+  const d = await api('diagnostics');
+  const el = document.getElementById('diag');
+  if (d.error) { el.innerHTML = `<div class="empty">${esc(d.error)}</div>`; return; }
+  const ok = v => v ? '✅' : '❌';
+  el.innerHTML = `
+    PHP ${esc(d.php)}<br>
+    ${ok(d.dataWritable)} Запис у папку з даними<br>
+    ${ok(d.https !== 'немає')} Вихідні HTTPS-запити (${esc(d.https)})<br>
+    ${ok(d.openssl)} OpenSSL<br>
+    ${ok(String(d.push).startsWith('налаштовано'))} Сповіщення: ${esc(d.push)}<br>
+    ${ok(d.botOk)} WhatsApp-бот: ${d.bot ? 'був на зв\'язку ' + esc(d.bot) : 'ще не підключався'}${d.waQueue ? ' · у черзі повідомлень: ' + esc(d.waQueue) : ''}`;
+}
+
+async function pushTest() {
+  const res = await api('push_test', {});
+  if (res.error) { showToast('Помилка: ' + res.error); return; }
+  showToast(res.sent ? `Надіслано на ${res.sent} пристр.` : 'Не надіслано: ' + (res.error || 'невідома причина'));
+}
+// Сповіщення на тесті йдуть через WhatsApp-бота, а не через браузер.
+function enablePush() {}
+
+// ---- чат у замовленні ----
+function msgTime(s) {
+  const d = new Date(String(s).replace(' ', 'T'));
+  if (isNaN(d)) return '';
+  return d.toLocaleDateString('uk', {day:'2-digit', month:'2-digit'}) + ' ' + d.toLocaleTimeString('uk', {hour:'2-digit', minute:'2-digit'});
+}
+function chatHtml(o, me, sendFn) {
+  const oid = safeId(o.id);
+  const msgs = o.messages || [];
+  const list = msgs.length
+    ? msgs.map(m => `<div class="msg ${m.from === me ? 'mine' : 'theirs'}">${esc(m.text)}<div class="msg-meta">${esc(m.name || (m.from === 'admin' ? 'Адмін' : o.posId))} · ${msgTime(m.at)}</div></div>`).join('')
+    : '<div class="chat-empty">Повідомлень ще немає</div>';
+  return `<div class="chat"><div class="chat-list" id="chat-list-${oid}">${list}</div>
+    <form class="chat-form" onsubmit="event.preventDefault(); ${sendFn}('${oid}')">
+      <input id="chat-input-${oid}" maxlength="500" placeholder="Повідомлення..." autocomplete="off">
+      <button class="btn btn-primary btn-sm" style="width:auto;display:inline-block">➤</button>
+    </form></div>`;
+}
+function scrollChats() { document.querySelectorAll('.chat-list').forEach(l => l.scrollTop = l.scrollHeight); }
+function keepDrafts(render) {
+  const drafts = {}; let focused = null;
+  document.querySelectorAll('[id^="chat-input-"]').forEach(i => { drafts[i.id] = i.value; if (document.activeElement === i) focused = i.id; });
+  render();
+  for (const [id, v] of Object.entries(drafts)) { const i = document.getElementById(id); if (i) i.value = v; }
+  if (focused) document.getElementById(focused)?.focus();
+  scrollChats();
+}
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+checkAuth();
+</script>
+</body>
+</html>
